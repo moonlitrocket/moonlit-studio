@@ -1,0 +1,2861 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Moonlit Studio</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --bg:#080c1a; --panel:#0f1528; --field:#171f38; --line:#28324f; --text:#eef1f7; --dim:#9aa6c4; --go:#3a66ff; --sky:#7aa2ff; --ok:#39c08a; --bad:#ff6b6b; }
+  * { box-sizing:border-box; }
+  html, body { margin:0; height:100%; background:var(--bg); color:var(--text); font:14px/1.45 "Segoe UI", system-ui, sans-serif; }
+  #app { display:flex; height:100%; }
+  #side { width:300px; flex:none; background:var(--panel); border-right:1px solid var(--line); padding:16px; overflow-y:auto; display:flex; flex-direction:column; gap:14px; }
+  #view { flex:1; position:relative; min-width:0; }
+  canvas { display:block; }
+  h1 { font-size:17px; margin:0; }
+  h2 { font-size:12px; margin:0 0 6px; color:var(--dim); text-transform:uppercase; letter-spacing:.06em; font-weight:600; }
+  .drop { border:1.5px dashed var(--line); border-radius:8px; padding:14px 10px; text-align:center; cursor:pointer; color:var(--dim); }
+  .drop:hover, .drop.over { border-color:var(--go); color:var(--text); }
+  .drop.ready { border-style:solid; border-color:var(--ok); color:var(--text); }
+  .drop b { display:block; color:var(--text); font-size:14px; }
+  .drop small { display:block; margin-top:2px; overflow-wrap:anywhere; }
+  .row { display:flex; gap:6px; flex-wrap:wrap; }
+  button { background:var(--field); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:7px 10px; cursor:pointer; font:inherit; }
+  .row button { flex:1; }
+  button:hover:not(:disabled) { border-color:var(--go); }
+  button.on { background:#22377f; border-color:var(--go); }
+  button:disabled { opacity:.45; cursor:default; }
+  #join { background:var(--go); border-color:var(--go); font-weight:600; font-size:16px; padding:12px; }
+  label { display:block; color:var(--dim); margin-bottom:2px; }
+  input[type=range] { width:100%; }
+  .check { display:flex; gap:8px; align-items:center; color:var(--text); }
+  #help { position:absolute; right:14px; top:14px; width:210px; background:rgba(15,21,40,.94); border:1px solid var(--line); border-radius:10px; padding:10px 12px 12px; font-size:12.5px; line-height:1.45; color:var(--dim); z-index:5; }
+  #help svg { display:block; width:100%; height:auto; margin-bottom:8px; border-radius:6px; background:#0b1020; }
+  #help b { display:block; color:var(--text); font-size:13px; margin-bottom:3px; }
+  #help-x, #help-open { position:absolute; right:14px; top:14px; width:26px; height:26px; padding:0; border-radius:13px; z-index:6; }
+  #help-x { right:6px; top:6px; width:22px; height:22px; background:none; border:none; color:var(--dim); font-size:16px; }
+  #status { position:absolute; left:16px; bottom:14px; right:16px; pointer-events:none; text-shadow:0 1px 3px #000; }
+  #status .msg { display:inline-block; background:rgba(11,16,32,.9); border:1px solid var(--line); border-radius:6px; padding:8px 12px; max-width:760px; }
+  #status .bad { border-color:var(--bad); }
+  #notes { color:var(--dim); font-size:13px; }
+  #notes p { margin:0 0 6px; }
+  #notes .warn { color:#ffcf70; }
+  a.dl { display:block; text-align:center; background:var(--ok); color:#06150e; font-weight:600; padding:10px; border-radius:6px; text-decoration:none; }
+  .box { border:1px solid var(--line); border-radius:8px; padding:10px; margin-top:8px; }
+  .box small { color:var(--dim); display:block; margin-top:6px; }
+  #melt { width:100%; margin-top:8px; background:#b8642a; border-color:#d9793a; font-weight:600; }
+  .tabs { display:flex; gap:4px; }
+  .tabs { flex-wrap:wrap; }
+  .swatch { width:44px; height:44px; border-radius:50%; border:2px solid var(--line); padding:0; flex:none !important; }
+  .swatch.on { border-color:#fff; box-shadow:0 0 0 2px var(--go); }
+  #chosen { width:100%; height:26px; border-radius:6px; border:1px solid var(--line); }
+  #find-bones { width:100%; background:#5b46b8; border-color:#7a64dc; font-weight:600; padding:10px; }
+  #apply-colour { width:100%; background:var(--go); border-color:var(--go); font-weight:600; padding:10px; }
+  .tabs button { flex:1; padding:8px 2px; font-size:13px; border-radius:6px 6px 0 0; border-bottom:2px solid transparent; }
+  .tabs button.on { background:#22377f; border-color:var(--go); border-bottom-color:var(--go); font-weight:600; }
+  .tabs button.kept { color:var(--ok); }
+  .panel { display:flex; flex-direction:column; gap:12px; }
+  .note { color:var(--dim); font-size:13px; }
+  .note.good { color:var(--ok); }
+  #keep { width:100%; background:var(--go); border-color:var(--go); font-weight:600; padding:10px; }
+  #top { display:flex; align-items:center; gap:8px; }
+  #top h1 { flex:1; }
+  #top button { padding:4px 9px; font-size:12px; color:var(--dim); }
+  .panel { border-top:1px solid var(--line); padding-top:14px; }
+  button.main { width:100%; background:var(--go); border-color:var(--go); font-weight:600; padding:10px; }
+  button.quiet { color:var(--dim); font-size:13px; }
+  #bar { position:absolute; left:0; top:0; right:0; height:3px; overflow:hidden; display:none; }
+  #view.busy #bar { display:block; }
+  #bar::after { content:""; position:absolute; left:-30%; width:30%; height:100%; background:var(--go); animation:run 1.2s linear infinite; }
+  @keyframes run { to { left:100%; } }
+  .lib h2 { margin-bottom:8px; }
+  .lib .grid { display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; }
+  .lib .card { padding:6px; display:flex; flex-direction:column; align-items:center; gap:4px; font-size:12px; line-height:1.2; text-align:center; background:#0b1020; }
+  .lib .card img, .lib .card .blank { width:100%; aspect-ratio:1; object-fit:contain; border-radius:4px; background:#1a2340; }
+  .lib .card span { word-break:break-word; }
+  #measure-table { width:100%; border-collapse:collapse; font-size:12.5px; }
+  #measure-table th { text-align:right; font-weight:600; color:var(--dim); padding:2px 0 2px 6px; }
+  #measure-table td { text-align:right; padding:2px 0 2px 6px; font-variant-numeric:tabular-nums; }
+  #measure-table th:first-child, #measure-table td:first-child { text-align:left; padding-left:0; color:var(--dim); }
+  #measure-table .diff td { color:#ffcf70; }
+  #measure-table .same td { color:var(--ok); }
+  .filepick { flex:1; display:block; padding:8px 10px; border:1px dashed var(--line, #3a4150); border-radius:8px; cursor:pointer; font-size:13px; color:var(--dim); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .filepick:hover { color:var(--text); }
+  .ref-one { margin-bottom:10px; }
+  .hide { display:none !important; }
+
+  /* ---- the frame: a rail with the steps, the open step's panel, the 3D view */
+  #rail { width:92px; flex:none; background:#0a0f1f; border-right:1px solid var(--line); display:flex; flex-direction:column; overflow-y:auto; scrollbar-width:none; }
+  #logo { display:flex; justify-content:center; padding:14px 0 8px; flex:none; }
+  #logo svg { width:34px; height:34px; }
+  #side { width:316px; padding:0; gap:0; overflow:hidden; background:var(--panel); }
+  #scroll { flex:1; overflow-y:auto; padding:16px; display:flex; flex-direction:column; gap:14px; scrollbar-width:thin; scrollbar-color:var(--line) transparent; }
+  .tabs { flex-direction:column; flex-wrap:nowrap; gap:2px; padding:0 8px 10px; }
+  .tabs button { flex:none; position:relative; display:flex; flex-direction:column; align-items:center; gap:4px; padding:8px 2px 7px; font-size:11.5px; line-height:1.15;
+                 text-align:center; border:1px solid transparent; border-radius:10px; background:transparent; color:var(--dim); }
+  .tabs button[data-i]::before { width:21px; height:21px; margin:0; }
+  .tabs button:hover:not(:disabled) { background:var(--field); color:var(--text); border-color:transparent; }
+  .tabs button.on { background:var(--go); border-color:var(--go); color:#fff; font-weight:600; }
+  .tabs button.on:hover:not(:disabled) { background:var(--go); color:#fff; }
+  .tabs button.kept { color:var(--text); }
+  .tabs button.on.kept { color:#fff; }
+  .tabs button.kept::after { content:""; position:absolute; right:13px; top:4px; width:14px; height:14px; border-radius:50%; border:2px solid #0a0f1f;
+                             background:var(--ok) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10' fill='none' stroke='%2306150e' stroke-width='1.8'%3E%3Cpath d='M2.5 5.2l1.8 1.8 3.2-3.8'/%3E%3C/svg%3E") center/contain; }
+  #top { padding:12px 16px; border-bottom:1px solid var(--line); flex:none; flex-wrap:wrap; }
+  #top h1 { font-size:16px; letter-spacing:-.01em; }
+  #pc-note { display:flex; gap:10px; align-items:flex-start; flex:none; padding:9px 16px; border-bottom:1px solid var(--line); background:rgba(255,170,60,.13); font-size:12px; line-height:1.45; }
+  #pc-note.hide { display:none; }
+  #pc-note span { flex:1; }
+  #pc-note button { flex:none; padding:3px 9px; font-size:12px; }
+  #step-head { display:flex; align-items:center; gap:12px; }
+  #step-head i { width:40px; height:40px; border-radius:11px; background:#1a2a66; color:var(--sky); display:flex; align-items:center; justify-content:center; flex:none; }
+  #step-head i::before { width:22px; height:22px; margin:0; }
+  #step-head b { display:block; font-size:18px; line-height:1.15; letter-spacing:-.01em; }
+  #step-head small { color:var(--dim); }
+  #foot { display:flex; gap:8px; padding:12px 16px; border-top:1px solid var(--line); flex:none; }
+  #foot button { flex:1; }
+  #foot #next-step { background:var(--go); border-color:var(--go); font-weight:600; }
+  .panel { border-top:none; padding-top:0; }
+  button, a.dl, .filepick { border-radius:9px; transition:background-color .15s, border-color .15s, color .15s; }
+  button:hover:not(:disabled) { border-color:var(--sky); }
+  button:focus-visible, a:focus-visible, label.tool:focus-within, input:focus-visible { outline:2px solid var(--sky); outline-offset:2px; }
+  button.main:hover:not(:disabled), #join:hover:not(:disabled), #keep:hover:not(:disabled), #next-step:hover:not(:disabled) { background:#5079ff; }
+  .box { border-radius:12px; background:#0c1224; padding:12px; margin-top:0; }
+  h2 { text-transform:none; letter-spacing:0; font-size:13.5px; color:var(--text); margin-bottom:8px; }
+  .drop { border-radius:12px; padding:18px 12px; background:#0c1224; }
+  .drop[data-i]::before { display:block; width:28px; height:28px; margin:0 auto 8px; color:var(--sky); }
+  .drop.ready[data-i]::before { color:var(--ok); }
+  .drop b { margin-bottom:2px; }
+  .lib .card { border-radius:10px; background:#0c1224; }
+  #find-bones { background:var(--go); border-color:var(--go); }
+  #melt { background:#a8561f; border-color:#c96a2c; }
+  input[type=range] { accent-color:var(--go); }
+  #bl-check { margin-bottom:8px; }
+  #bl-check div { border:1px solid var(--line); border-left-width:4px; border-radius:8px; padding:7px 10px; margin-bottom:6px; font-size:13px; line-height:1.4; color:var(--text); }
+  #bl-check div.good { border-left-color:#36c98f; } #bl-check div.tight { border-left-color:#ffc53d; } #bl-check div.bad { border-left-color:#ff4d4f; background:rgba(255,77,79,.10); }
+  .stepper { display:flex; align-items:center; gap:8px; }
+  .stepper input { flex:1; min-width:0; }
+  .stepper button { flex:none; width:30px; height:30px; padding:0; margin:0; font-size:18px; line-height:1; display:grid; place-items:center; }
+  input[type=checkbox], input[type=radio] { accent-color:var(--go); width:16px; height:16px; margin:0; flex:none; }
+  /* ---- icons: drawn with the colour of the text they stand beside */
+  [data-i]::before { content:""; display:inline-block; width:16px; height:16px; margin-right:7px; vertical-align:-3px; background:currentColor; flex:none;
+                     -webkit-mask:var(--i) center/contain no-repeat; mask:var(--i) center/contain no-repeat; }
+  .panel button[data-i], .box button[data-i], #foot button, a.dl[data-i] { display:flex; align-items:center; justify-content:center; }
+  .row button[data-i] { padding-left:8px; padding-right:8px; }
+  .row button[data-i]::before { margin-right:6px; }
+  #kn-on, #kn-undo, #cv-undo, #undo-join { width:100%; }
+  #done .box { margin-top:10px; }
+  #bl-find { flex-basis:100%; }
+  #bl-edit-box small, #bl-play-box small { display:block; margin-top:8px; font-size:12.5px; }
+  .panel small { color:var(--dim); }
+  /* ---- tools over the view */
+  #tools { position:absolute; left:14px; top:14px; z-index:5; display:flex; gap:4px; padding:5px; background:rgba(15,21,40,.94); border:1px solid var(--line); border-radius:12px; }
+  #tools button, #tools label.tool { display:flex; align-items:center; margin:0; padding:7px 10px; border:1px solid transparent; border-radius:8px; background:transparent; color:var(--dim); font-size:13px; cursor:pointer; white-space:nowrap; }
+  #tools button:hover, #tools label.tool:hover { background:var(--field); color:var(--text); }
+  #tools label.tool:has(input:checked) { background:#22377f; color:#fff; }
+  #tools input { position:absolute; opacity:0; width:1px; height:1px; }
+  #detail-menu { position:absolute; left:14px; top:64px; z-index:7; width:330px; max-width:calc(100% - 28px); padding:8px; background:var(--panel); border:1px solid var(--line); border-radius:12px; }
+  #detail-menu.hide { display:none; }
+  #detail-menu button { display:block; width:100%; text-align:left; padding:10px 12px; margin:0 0 4px; border:1px solid transparent; background:transparent; }
+  #detail-menu button:hover { background:var(--field); }
+  #detail-menu button[aria-checked="true"] { background:#22377f; border-color:var(--go); }
+  #detail-menu b { display:block; font-size:14px; }
+  #detail-menu small { display:block; color:var(--dim); font-size:12px; line-height:1.4; margin-top:2px; }
+  #detail-menu button[aria-checked="true"] small { color:#cdd8f7; }
+  #detail-menu p { margin:6px 12px 4px; font-size:12px; line-height:1.4; color:var(--dim); }
+  #tools .bar { width:1px; background:var(--line); margin:4px 3px; }
+  #grid-note { position:absolute; left:4px; top:calc(100% + 6px); text-shadow:0 1px 3px #000; pointer-events:none; }
+  /* ---- the loading card, in the middle of the view */
+  #load { position:absolute; inset:0; z-index:8; display:flex; align-items:center; justify-content:center; background:rgba(6,9,20,.55); opacity:0; visibility:hidden; transition:opacity .2s .15s, visibility 0s .35s; }
+  #view.loading #load { opacity:1; visibility:visible; transition:opacity .2s .15s; }
+  #view.loading #help { visibility:hidden; }
+  #load-card { width:300px; max-width:86%; padding:26px 24px 22px; text-align:center; background:var(--panel); border:1px solid var(--line); border-radius:18px; box-shadow:0 24px 70px rgba(0,0,0,.5); }
+  #load-card svg { width:84px; height:84px; display:block; margin:0 auto 14px; }
+  #load-card .orbit { transform-origin:50px 50px; animation:orbit 1.5s linear infinite; }
+  #load-card b { display:block; font-size:16px; letter-spacing:-.01em; }
+  #load-step { color:var(--dim); font-size:13px; min-height:19px; margin-top:4px; }
+  #load-time { color:var(--dim); font-size:12px; margin-top:10px; font-variant-numeric:tabular-nums; }
+  @keyframes orbit { to { transform:rotate(360deg); } }
+  @media (prefers-reduced-motion:reduce) { #load-card .orbit { animation-duration:6s; } #bar::after { animation-duration:5s; } }
+  @media (max-width:1150px) { #tools button, #tools label.tool { font-size:0; padding:8px; } #tools [data-i]::before { margin:0; } #grid-note { font-size:13px; } }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
+  "three-mesh-bvh": "https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.8.3/build/index.module.js"
+} }
+</script>
+</head>
+<body>
+<div id="app">
+  <nav id="rail" aria-label="Steps">
+    <div id="logo"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M62 12a40 40 0 1 0 26 56A32 32 0 0 1 62 12z" fill="#eef1f7"/><circle cx="78" cy="30" r="7" fill="#3a66ff"/></svg></div>
+    <div class="tabs" id="tabs">
+      <button data-tab="body">Body</button><button data-tab="head">Head</button><button data-tab="hand_left">Left hand</button><button data-tab="hand_right">Right hand</button><button data-tab="colour">Skin colour</button><button data-tab="blink">Blink</button><button data-tab="skeleton">Skeleton</button><button data-tab="pose">Pose</button><button data-tab="clothes">Clothes</button><button data-tab="download">Download</button>
+    </div>
+  </nav>
+  <div id="side">
+    <div id="top"><h1>Moonlit Studio</h1><button id="start-over" data-i="trash" title="Empty the project and begin again">Start over</button></div>
+    <div id="pc-note" class="hide"><span id="pc-text"></span> <button id="pc-ok">OK</button></div>
+    <div id="scroll">
+    <div id="step-head"><i id="step-icon" data-i="body"></i><div><b id="step-name">Body</b><small id="step-count">Step 1 of 10</small></div></div>
+
+    <div class="panel" id="tab-body">
+      <div class="note">Start here: the body everything is joined onto. Then go down the steps, one at a time.</div>
+      <div class="drop" id="drop-body"><b>Drop the body model here</b><small>GLB, or FBX / OBJ with its pictures</small></div>
+      <input type="file" id="file-body" multiple class="hide">
+      <div class="lib hide" id="lib-body"><h2>Or pick one from the library</h2><div class="grid"></div></div>
+      <div class="note" id="body-parts"></div>
+      <div class="box hide" id="body-size">
+        <h2>Body size</h2>
+        <label>All of it <span id="bs-size-text">100%</span></label><input type="range" id="bs-size" min="-200" max="200" value="0">
+        <label style="margin-top:6px">Height only <span id="bs-height-text">100%</span></label><input type="range" id="bs-height" min="-100" max="100" value="0">
+        <label style="margin-top:6px">Width only <span id="bs-width-text">100%</span></label><input type="range" id="bs-width" min="-100" max="100" value="0">
+        <div class="row" style="margin-top:8px"><button id="bs-apply" class="main" disabled>Apply the new size</button><button id="bs-reset" class="quiet" style="flex:none">Reset</button></div>
+        <small>Everything already joined onto the body changes with it. The skeleton is found again afterwards.</small>
+      </div>
+      <a class="dl hide" id="download-body" href="/files/body/model.glb?download=character.glb">Download the body as it is now (GLB)</a>
+      <button id="fbx-body" class="fbx hide" data-what="body">Download it as FBX</button>
+    </div>
+
+    <div class="panel hide" id="tab-colour">
+      <div class="note">After the head and hands are joined: one skin colour for the whole character. Hair, eyes and clothes stay as they are.</div>
+      <div class="note" id="colour-note"></div>
+      <div class="row" id="swatches"></div>
+      <label class="check">Your own colour <input type="color" id="pick" value="#e2b08f"></label>
+      <div><label>The colour all skin will get</label><div id="chosen"></div></div>
+      <button id="apply-colour" disabled>Apply to all skin</button>
+      <button id="undo-colour" class="hide">Undo the last colour change</button>
+      <a class="dl" href="/files/body/model.glb?download=character.glb">Download the character (GLB)</a>
+    </div>
+
+    <div class="panel hide" id="tab-skeleton">
+      <div class="note">After the parts are joined: the bones that will let you change the pose. They are found by themselves; move any joint that is not in the right place.</div>
+      <button id="find-bones">Find the skeleton</button>
+      <div class="note" id="bones-note"></div>
+      <div id="bones-tools" class="hide">
+        <div class="note good" id="joint-name">Click a joint (a dot) to move it.</div>
+        <label class="check" style="margin-top:8px"><input type="checkbox" id="bones-mirror" checked> Move the same joint on the other side too</label>
+        <label class="check" style="margin-top:4px"><input type="checkbox" id="bones-follow"> The joints below it follow (elbow moves the wrist and fingers)</label>
+      </div>
+    </div>
+
+    <div class="panel hide" id="tab-pose">
+      <div class="note">Bend the body into the pose you need (for example the pose of the clothes you will bring). Nothing is cut or changed: you can always go back.</div>
+      <div class="note" id="pose-note"></div>
+      <div id="pose-tools" class="hide">
+        <div class="note good" id="pose-name">Click a joint (a dot) to turn it.</div>
+        <label class="check" style="margin-top:8px"><input type="checkbox" id="pose-mirror" checked> Turn the same joint on the other side too</label>
+        <label class="check" style="margin-top:4px"><input type="checkbox" id="pose-dots" checked> Show the joints</label>
+        <div class="row" style="margin-top:10px"><button id="pose-one" disabled>Straighten this joint</button><button id="pose-all">Back to the start pose</button></div>
+      </div>
+    </div>
+
+    <div class="panel hide" id="tab-clothes">
+      <div class="note">Drop one piece of clothing, then press the buttons from top to bottom: Auto place puts it over the body, Bend turns the arms and legs into the clothes' pose, Fit puts it on.</div>
+      <div class="note" id="clothes-note"></div>
+      <div class="drop" id="drop-clothes"><b>Drop a piece of clothing here</b><small>GLB, or FBX / OBJ with its pictures</small></div>
+      <input type="file" id="file-clothes" multiple class="hide">
+      <div class="lib hide" id="lib-clothes"><h2>Or pick one from the library</h2><div class="grid"></div></div>
+      <div id="clothes-tools" class="hide">
+        <div class="row" style="margin-top:10px"><button id="cl-move" class="on">Move</button><button id="cl-turn">Turn</button><button id="cl-size">Size</button></div>
+        <button id="cl-auto" style="margin-top:8px">Auto place (finish the placing for me)</button>
+        <button id="cl-pose" style="margin-top:8px">Bend the body into the clothes' pose</button>
+        <button id="cl-fit" class="main" style="margin-top:8px">Fit the clothes on the body</button>
+        <button id="cl-reset" class="quiet" style="margin-top:8px">Reset the placing</button>
+      </div>
+      <div class="box hide" id="cover-box">
+        <h2>Cover spots where skin shows</h2>
+        <div class="row"><button id="cv-brush">Brush</button><button id="cv-erase">Erase</button><button id="cv-clear">Clear</button></div>
+        <div style="margin-top:8px"><label>Brush size</label><input type="range" id="cv-size" min="4" max="60" value="14"></div>
+        <button id="cv-go" class="main" style="margin-top:8px" disabled>Cover the painted spots</button>
+        <button id="cv-undo" class="quiet" style="margin-top:8px" disabled>Undo the last cover</button>
+        <small>Turn the brush on and paint over each spot where skin shows through the clothes, then press Cover. The character stands at rest while the brush is on; the right mouse button turns the view.</small>
+      </div>
+      <div class="row hide" id="cl-off-row" style="margin-top:8px"><button id="cl-last" class="quiet">Take off the last piece</button><button id="cl-off" class="quiet">Take all off</button></div>
+    </div>
+
+    <div class="panel hide" id="tab-blink">
+      <div class="note">Gives the character a blink. Each eye has two lines: a blue one along the upper lid and an orange one along the lower lid. When the eye closes, the blue line comes down onto the orange one. Both are proposed for you. Every line has points: drag a point to where it should be. The points at the two corners belong to both lines.</div>
+      <div class="note" id="blink-note"></div>
+      <div id="bl-look-box" class="hide" style="margin-bottom:8px">
+        <button id="bl-look" style="width:100%">Zoom to the eyes</button>
+        <div class="row" style="margin-top:6px"><button id="bl-look-r" class="quiet">Right eye only</button><button id="bl-look-l" class="quiet">Left eye only</button></div>
+      </div>
+      <div id="bl-edit-box" class="hide">
+        <div id="bl-check"></div>
+        <button id="bl-make" class="main">Make the blink</button>
+        <div class="row" style="margin-top:8px"><button id="bl-find" class="quiet">Find the eyes again</button><button id="bl-mirror-l" class="quiet" title="Copy the left eye's lines to the right eye">Left to right</button><button id="bl-mirror-r" class="quiet" title="Copy the right eye's lines to the left eye">Right to left</button></div>
+        <button id="bl-rest" class="quiet" style="margin-top:8px;width:100%">Put every point on the face</button>
+        <small>Click a point to get its arrows. Red: sideways. Green: up and down. Blue: forward and back. Or drag the point itself: it follows the mouse from any side you look. The middle mouse button turns the view.</small>
+        <small>The coloured band shows the skin that will move. Green: good. Yellow: tight. Red: wrong spot. The pink line is the edge of the eyebrow.</small>
+        <small>Everything between the two lines is the open eye: put the blue line on the edge of the upper lid, under the lashes, and the orange line on the edge of the lower lid.</small>
+      </div>
+      <div id="bl-play-box" class="hide">
+        <label>Close the eyes</label><input type="range" id="bl-close" min="0" max="100" value="0">
+        <div class="row" style="margin-top:8px"><button id="bl-blink">Blink</button><label class="check"><input type="checkbox" id="bl-loop"> Keep blinking</label></div>
+        <div class="row" style="margin-top:8px"><button id="bl-change" class="quiet">Change the lines</button><button id="bl-remove" class="quiet">Take the blink off</button></div>
+        <small>The blink is in every download from now on, as two shapes: EyeBlink_L and EyeBlink_R (morph targets in Unreal, blend shapes in other tools).</small>
+      </div>
+      <button id="bl-undo" class="quiet" style="margin-top:8px" disabled>Undo</button>
+    </div>
+
+    <div class="panel hide" id="tab-download">
+      <div class="note">The finished character: the body, its skeleton and the clothes it wears, standing at rest.</div>
+      <div class="note" id="download-note"></div>
+      <a class="dl hide" id="get-glb" href="/files/character.glb">Download as GLB</a>
+      <button id="get-fbx" class="hide">Download as FBX (for Unreal and other tools)</button>
+      <a class="dl hide" id="get-body" href="/files/body/model.glb?download=character.glb">Download the body only, without a skeleton (GLB)</a>
+      <button id="get-body-fbx" class="fbx hide" data-what="body">Download the body only as FBX</button>
+    </div>
+
+    <div class="panel hide" id="tab-part">
+      <div class="note" id="part-note"></div>
+      <div class="drop" id="drop-part"><b>Drop the model here</b><small>GLB, or FBX / OBJ with its pictures</small></div>
+      <input type="file" id="file-part" multiple class="hide">
+      <div class="lib hide" id="lib-part"><h2>Or pick one from the library</h2><div class="grid"></div></div>
+
+      <div id="place" class="hide">
+        <h2 id="place-title">Put the head on the neck</h2>
+        <div class="row">
+          <button id="mode-move" class="on">Move</button>
+          <button id="mode-turn">Turn</button>
+          <button id="auto">Auto place</button>
+        </div>
+        <div style="margin-top:10px">
+          <label><span id="size-name">Head</span> size <span id="size-text">100%</span></label>
+          <input type="range" id="size" min="-300" max="300" value="0">
+        </div>
+        <div style="margin-top:6px" id="roll-row" class="hide">
+          <label>Roll round the arm <span id="roll-text">0°</span></label>
+          <input type="range" id="roll" min="-180" max="180" value="0">
+        </div>
+        <div style="margin-top:6px">
+          <label>Join line <span id="seam-text">automatic</span></label>
+          <input type="range" id="seam" min="-15" max="15" value="0">
+        </div>
+        <label class="check" style="margin-top:6px"><input type="checkbox" id="colour" checked> Match the skin colour</label>
+        <div class="box hide" id="measure">
+          <h2>Measure the two hands</h2>
+          <table id="measure-table"></table>
+          <button id="match-hand" class="hide" style="width:100%;margin-top:8px">Match the other hand</button>
+          <small>Numbers are in % of the body's height. Match gives this hand the other hand's size and its mirrored place and direction; you can still change it afterwards.</small>
+        </div>
+        <label class="check hide" style="margin-top:4px" id="mirror-row"><input type="checkbox" id="mirror"> Mirror this hand (it was made for the other arm)</label>
+        <label class="check" style="margin-top:4px" id="oldhead-row"><input type="checkbox" id="oldhead"> Show the body's old head</label>
+      </div>
+
+      <button id="join" class="hide" disabled>Join the head</button>
+
+      <div id="done" class="hide">
+        <button id="keep">Keep it</button>
+        <div class="row" style="margin-top:8px"><button id="edit">Undo: place it again</button></div>
+        <div class="row" style="margin-top:8px"><button id="smooth">Smooth the join more</button></div>
+        <div class="box">
+          <h2>Fix a line by hand</h2>
+          <div class="row">
+            <button id="brush">Brush</button><button id="erase">Erase</button><button id="clearpaint">Clear</button>
+          </div>
+          <div style="margin-top:8px"><label>Brush size</label><input type="range" id="bsize" min="4" max="60" value="14"></div>
+          <button id="melt" disabled>Melt painted area</button>
+          <button id="undo-join" class="quiet" style="margin-top:8px" disabled>Undo the last smooth or melt</button>
+          <small>Turn the brush on, paint over the line with the left mouse button, then press Melt. With the brush on, the right mouse button turns the view.</small>
+        </div>
+        <a class="dl" id="download" style="margin-top:8px" href="/files/out/joined.glb?download=character.glb">Download the model (GLB)</a>
+        <button id="fbx-joined" class="fbx" data-what="joined" style="margin-top:8px;width:100%">Download it as FBX</button>
+      </div>
+    </div>
+
+    <div class="box hide" id="knife-box">
+      <h2>Knife: cut a piece off</h2>
+      <button id="kn-on">Take the knife</button>
+      <div id="kn-tools" class="hide">
+        <div id="kn-spots" class="row" style="margin-top:8px"><button id="kn-neck" title="Put the knife on the neck">Neck</button><button id="kn-arm-r" title="The character's own right arm (on the left of the screen from the front)">Right arm</button><button id="kn-arm-l" title="The character's own left arm (on the right of the screen from the front)">Left arm</button></div>
+        <div class="row" style="margin-top:8px"><button id="kn-move" class="on">Move</button><button id="kn-turn">Turn</button><button id="kn-flip">Flip side</button></div>
+        <div style="margin-top:8px"><label>Knife size</label><input type="range" id="kn-size" min="-200" max="200" value="0"></div>
+        <button id="kn-cut" class="main" style="margin-top:8px">Cut here</button>
+      </div>
+      <button id="kn-undo" class="quiet" style="margin-top:8px" disabled>Undo the last cut</button>
+      <small>The orange circle is the blade and the arrow points at the piece that goes. Double-click the model to bring the knife there. The whole part you cut must be inside the circle.</small>
+    </div>
+
+    <div class="box hide" id="ref-box">
+      <h2>Reference pictures</h2>
+        <div class="ref-one">
+          <div class="row"><label class="filepick"><input type="file" id="ref-front-file" accept="image/*" hidden><span id="ref-front-name">Choose the front picture…</span></label><button id="ref-front-clear" class="quiet" style="flex:0 0 auto" disabled>Remove</button></div>
+          <div id="ref-front-tools" class="hide">
+            <label>Size</label><input type="range" id="ref-front-size" min="-100" max="100" value="0">
+            <label>Up / down</label><input type="range" id="ref-front-up" min="-100" max="100" value="0">
+            <label>Left / right</label><input type="range" id="ref-front-across" min="-100" max="100" value="0">
+            <label class="check"><input type="checkbox" id="ref-front-flip"> Flip left to right</label>
+          </div>
+        </div>
+        <div class="ref-one">
+          <div class="row"><label class="filepick"><input type="file" id="ref-side-file" accept="image/*" hidden><span id="ref-side-name">Choose the side picture…</span></label><button id="ref-side-clear" class="quiet" style="flex:0 0 auto" disabled>Remove</button></div>
+          <div id="ref-side-tools" class="hide">
+            <label>Size</label><input type="range" id="ref-side-size" min="-100" max="100" value="0">
+            <label>Up / down</label><input type="range" id="ref-side-up" min="-100" max="100" value="0">
+            <label>Forward / back</label><input type="range" id="ref-side-across" min="-100" max="100" value="0">
+            <label class="check"><input type="checkbox" id="ref-side-flip"> Flip left to right</label>
+          </div>
+        </div>
+      <label>See-through</label><input type="range" id="ref-fade" min="5" max="100" value="45">
+      <label class="check"><input type="checkbox" id="ref-top" checked> Draw the pictures over the model</label>
+      <small>The front picture shows in the Front view and the side picture in the Side view, standing through the middle of the body. They stay on your computer: nothing is uploaded.</small>
+    </div>
+    <div id="notes"></div>
+    </div>
+    <div id="foot"><button id="prev-step" data-i="left">Back</button><button id="next-step" data-i="right">Next step</button></div>
+  </div>
+  <div id="view" class="loading"><div id="bar"></div>
+    <div id="tools"><button id="view-front" data-i="front" title="See the front">Front</button><button id="view-side" data-i="side" title="See the side">Side</button><button id="view-back" data-i="back" title="See the back">Back</button><span class="bar"></span><label class="tool" data-i="grid" title="Show grid lines"><input type="checkbox" id="grid">Grid</label><label class="tool" data-i="image" title="Show reference pictures"><input type="checkbox" id="ref">Reference</label><span class="bar"></span><button id="detail" data-i="detail" aria-haspopup="true" aria-expanded="false" title="How detailed the view is">Detail</button><span class="note" id="grid-note"></span></div>
+    <div id="detail-menu" class="hide" role="radiogroup" aria-label="How detailed the view is"></div>
+    <div id="load" role="status" aria-live="polite"><div id="load-card"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="42" fill="none" stroke="#28324f" stroke-width="2"/><path d="M57 27a25 25 0 1 0 17 34A20 20 0 0 1 57 27z" fill="#eef1f7"/><g class="orbit"><path d="M50 8a42 42 0 0 1 42 42" fill="none" stroke="#3a66ff" stroke-width="3" stroke-linecap="round"/><circle cx="92" cy="50" r="5.5" fill="#7aa2ff"/></g></svg><b id="load-title">Opening your project</b><div id="load-step"></div><div id="load-time"></div></div></div>
+    <div id="status"></div><div id="help"><button id="help-x" title="Hide this help">×</button><div id="help-pic"></div><b id="help-title"></b><div id="help-text"></div></div><button id="help-open" class="hide" title="How to do this step">?</button></div>
+</div>
+
+<script type="module">
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { TransformControls } from "three/addons/controls/TransformControls.js";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import { computeBoundsTree, disposeBoundsTree, acceleratedRaycast } from "three-mesh-bvh";
+
+// fast "what is under the mouse" on models with millions of triangles (for the brush)
+THREE.BufferGeometry.prototype.computeBoundsTree = computeBoundsTree;
+THREE.BufferGeometry.prototype.disposeBoundsTree = disposeBoundsTree;
+THREE.Mesh.prototype.raycast = acceleratedRaycast;
+
+const $ = id => document.getElementById(id);
+const view = $("view");
+
+// ---------------------------------------------------------------- the 3D view
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.localClippingEnabled = true;
+view.prepend(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0b1020);
+scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environmentIntensity = 0.5;
+const sun = new THREE.DirectionalLight(0xffffff, 0.9);
+sun.position.set(1.5, 3, 4);
+scene.add(sun);
+const camera = new THREE.PerspectiveCamera(30, 1, 0.01, 1000);
+const orbit = new OrbitControls(camera, renderer.domElement);
+orbit.enableDamping = true;
+// the middle mouse button always turns the view, whatever tool is on (the wheel zooms)
+orbit.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.ROTATE, RIGHT: THREE.MOUSE.PAN };
+renderer.domElement.addEventListener("mousedown", e => { if (e.button === 1) e.preventDefault(); });
+const gizmo = new TransformControls(camera, renderer.domElement);
+gizmo.setSize(0.8);
+gizmo.addEventListener("dragging-changed", e => { orbit.enabled = !e.value; });
+scene.add(gizmo.getHelper());
+
+function resize() {
+  const w = view.clientWidth, h = view.clientHeight;
+  renderer.setSize(w, h);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+}
+window.addEventListener("resize", resize);
+resize();
+renderer.setAnimationLoop(() => { orbit.update(); renderer.render(scene, camera); });
+
+// ---------------------------------------------------------------- state
+const loader = new GLTFLoader();
+const PARTS = ["head", "hand_left", "hand_right"];          // each has its own tab, its own model and its own placing
+const NAMES = { body: "body", head: "head", hand_left: "left hand", hand_right: "right hand", colour: "skin colour", blink: "blink", skeleton: "skeleton", pose: "pose", clothes: "clothes", download: "download" };
+const model = { body: null, head: null, hand_left: null, hand_right: null, joined: null };   // what is in the scene
+const info = { body: null, head: null, hand_left: null, hand_right: null };                  // what the server measured (Blender axes, Z up)
+// each part hangs in two groups: "holder" puts the part's own anchor (and mirrors it), "root" is what the user moves;
+// its slider values live here too, so every part keeps its own placing when the tab changes
+const rig = {};
+const kept = new Set();            // the parts already joined onto the body
+let tab = "body";                  // the open tab
+let part = "head";                 // the part of the open (or last open) part tab
+let joinedPart = null;             // the part of the join being shown (joined, not yet kept)
+let joinedAt = null;               // where a hand was joined, for the close view
+const clip = new THREE.Plane(new THREE.Vector3(0, -1, 0), 0);
+let busy = false;
+
+const isHand = p => p !== "head";
+const sideOf = p => (p === "hand_left" ? "left" : "right");
+const cap = text => text[0].toUpperCase() + text.slice(1);
+// Blender (x, y, z) -> this page (x, z, -y)
+const toPage = (x, y, z) => new THREE.Vector3(x, z, -y);
+const neckPoint = n => toPage(n.x, n.y, n.z);
+const point = a => toPage(a[0], a[1], a[2]);
+const isPart = t => PARTS.includes(t);
+const placing = () => isPart(tab) && !!(model.body && model[tab]) && !kept.has(tab) && !model.joined;
+
+// ---------------------------------------------------------------- icons (a name -> its lines on a 24 x 24 sheet)
+const ICONS = {
+  body: '<circle cx="12" cy="4.5" r="2.5"/><path d="M12 7v7M5 10c4-2 10-2 14 0M9 21l1-7h4l1 7"/>', head: '<path d="M7 10a5 5 0 0 1 10 0c0 4-2.5 7-5 7s-5-3-5-7zM10 17v4M14 17v4"/>',
+  hand_left: '<path d="M8 13V6.5a1.5 1.5 0 0 1 3 0V11M11 11V4.5a1.5 1.5 0 0 1 3 0V11M14 11V6a1.5 1.5 0 0 1 3 0v8c0 4-2 7-5.500 7S7 19 5.500 16L4 13a1.500 1.500 0 0 1 2.600-1.300L8 13.500"/>',
+  hand_right: '<g transform="matrix(-1 0 0 1 24 0)"><path d="M8 13V6.5a1.5 1.5 0 0 1 3 0V11M11 11V4.5a1.5 1.5 0 0 1 3 0V11M14 11V6a1.5 1.5 0 0 1 3 0v8c0 4-2 7-5.500 7S7 19 5.500 16L4 13a1.500 1.500 0 0 1 2.600-1.300L8 13.500"/></g>',
+  colour: '<path d="M12 3s6 6.500 6 11a6 6 0 0 1-12 0c0-4.500 6-11 6-11z"/><path d="M9.500 14.500a2.500 2.500 0 0 0 2.500 2.500"/>', blink: '<path d="M2.500 12S6 6 12 6s9.500 6 9.500 6-3.500 6-9.500 6-9.500-6-9.500-6z"/><circle cx="12" cy="12" r="2.800"/>',
+  skeleton: '<path d="M8 8l8 8"/><path d="M8 8a2.300 2.300 0 1 0-3.500-1A2.300 2.300 0 1 0 7 10M16 16a2.300 2.300 0 1 0 3.500 1A2.300 2.300 0 1 0 17 14"/>',
+  pose: '<circle cx="13" cy="4.500" r="2"/><path d="M12.500 8l-1.500 6 4 3v4M11 14l-4 6M12.500 8L7 10.500M12.500 8l5 3 3-3"/>', clothes: '<path d="M8.500 3.500L3 7l2 4 2.500-1V20h9V10L19 11l2-4-5.500-3.500c-1 2-6 2-7 0z"/>',
+  download: '<path d="M12 3v12M7 10.500l5 5 5-5M4 20h16"/>', upload: '<path d="M12 16V4M7 8.500l5-5 5 5M4 15v5h16v-5"/>', move: '<path d="M12 3v18M3 12h18M9.500 5.500L12 3l2.500 2.500M9.500 18.500L12 21l2.500-2.500M5.500 9.500L3 12l2.500 2.500M18.500 9.500L21 12l-2.500 2.500"/>',
+  turn: '<path d="M20 11a8 8 0 1 0-2 6M20 5v6h-6"/>', size: '<path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/>', wand: '<path d="M4 20L15 9M17 3v4M15 5h4M19 12v3M17.500 13.500h3M9 4v2M8 5h2"/>',
+  undo: '<path d="M8 5L4 9l4 4M4 9h10a6 6 0 0 1 0 12h-3"/>', trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>', brush: '<path d="M20 4L10 14M7.500 14.500c-2 0-2.500 1.500-2.500 3S4 20 3 20.500c4 .8 8 0 8-3.200a2.800 2.800 0 0 0-3.500-2.800z"/>',
+  erase: '<path d="M9 20L3.500 14.500 14 4l6.500 6.500L11 20H9zM8.500 9.500L15 16M11 20h9"/>', knife: '<path d="M4 20L20 4c1 5-3 11-9 12l-3-3"/>', join: '<path d="M10 14a4 4 0 0 0 6 .5l3-3a4 4 0 0 0-6-6l-1.500 1.500M14 10a4 4 0 0 0-6-.5l-3 3a4 4 0 0 0 6 6l1.500-1.500"/>',
+  check: '<path d="M4.500 12.500l5 5 10-11"/>', smooth: '<path d="M3 9c3-4 6-4 9 0s6 4 9 0M3 16c3-4 6-4 9 0s6 4 9 0"/>', search: '<circle cx="11" cy="11" r="6.500"/><path d="M16 16l5 5"/>', zoom: '<circle cx="11" cy="11" r="6.500"/><path d="M16 16l5 5M8 11h6M11 8v6"/>',
+  mirror: '<path d="M12 3v18M9 7l-6 10h6zM15 7l6 10h-6z"/>', front: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-5 4-7 8-7s8 2 8 7M10.500 8h.01M13.500 8h.01"/>', side: '<path d="M14 4a5 5 0 0 0-5 5v5h3v3h4M14 4c2 0 3.500 1.500 3.500 4l1 2.500h-2V14M5 21c0-3 2-5 4-5.500"/>',
+  back: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-5 4-7 8-7s8 2 8 7M12 14v7"/>', grid: '<path d="M4 4h16v16H4zM4 9.300h16M4 14.700h16M9.300 4v16M14.700 4v16"/>', image: '<path d="M4 5h16v14H4zM4 16l5-5 4 4 2-2 5 5"/><circle cx="15.500" cy="9" r="1.200"/>',
+  detail: '<path d="M12 3l9 5-9 5-9-5zM3 12.500l9 5 9-5M3 17l9 5 9-5"/>', left: '<path d="M14.500 5l-7 7 7 7"/>', right: '<path d="M9.500 5l7 7-7 7"/>', card: '<path d="M3 6h18v12H3zM3 10h18M6.500 14.500h4"/>', exit: '<path d="M14 4H5v16h9M10 12h11M17.500 8.500L21 12l-3.500 3.500"/>', flip: '<path d="M4 8h14M14.500 4.500L18 8l-3.500 3.500M20 16H6M9.500 12.500L6 16l3.500 3.500"/>',
+};
+for (const [id, name] of Object.entries({ "drop-body": "upload", "drop-part": "upload", "drop-clothes": "upload", "bs-apply": "size", "bs-reset": "undo", "download-body": "download", "fbx-body": "download", "apply-colour": "colour", "undo-colour": "undo",
+  "find-bones": "skeleton", "pose-one": "undo", "pose-all": "undo", "cl-move": "move", "cl-turn": "turn", "cl-size": "size", "cl-auto": "wand", "cl-pose": "pose", "cl-fit": "clothes", "cl-reset": "undo", "cv-brush": "brush", "cv-erase": "erase", "cv-clear": "trash",
+  "cv-go": "check", "cv-undo": "undo", "cl-last": "undo", "cl-off": "trash", "bl-look": "zoom", "bl-look-r": "blink", "bl-look-l": "blink", "bl-make": "blink", "bl-find": "search", "bl-mirror-l": "mirror", "bl-mirror-r": "mirror", "bl-blink": "blink", "bl-change": "move",
+  "bl-remove": "trash", "bl-undo": "undo", "get-glb": "download", "get-fbx": "download", "get-body": "download", "get-body-fbx": "download", "mode-move": "move", "mode-turn": "turn", "auto": "wand", "match-hand": "mirror", "join": "join", "keep": "check", "edit": "undo",
+  "bl-rest": "wand", "kn-neck": "knife", "kn-arm-l": "knife", "kn-arm-r": "knife", "smooth": "smooth", "brush": "brush", "erase": "erase", "clearpaint": "trash", "melt": "smooth", "undo-join": "undo", "download": "download", "fbx-joined": "download", "kn-on": "knife", "kn-move": "move", "kn-turn": "turn", "kn-flip": "flip", "kn-cut": "knife", "kn-undo": "undo" })) $(id).dataset.i = name;
+for (const b of $("tabs").children) b.dataset.i = b.dataset.tab;
+for (const a of document.querySelectorAll("a.dl")) a.dataset.i = "download";
+function drawIcons() {
+  for (const e of document.querySelectorAll("[data-i]")) if (e.dataset.drawn !== e.dataset.i) {
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICONS[e.dataset.i]}</svg>`;
+    e.style.setProperty("--i", `url("data:image/svg+xml,${encodeURIComponent(svg)}")`);
+    e.dataset.drawn = e.dataset.i;
+  }
+}
+drawIcons();
+
+// ---------------------------------------------------------------- the loading card, in the middle of the view
+let loadFrom = 0;
+function loading(title, step) {
+  // a title shows the card (or changes it); nothing takes it away
+  view.classList.toggle("loading", !!title);
+  if (!title) { loadFrom = 0; return; }
+  if (!loadFrom) { loadFrom = performance.now(); $("load-time").textContent = ""; }
+  $("load-title").textContent = title;
+  $("load-step").textContent = step || "";
+}
+setInterval(() => {
+  const s = loadFrom ? Math.floor((performance.now() - loadFrom) / 1000) : 0;
+  if (s >= 3) $("load-time").textContent = s < 60 ? `${s} seconds` : `${Math.floor(s / 60)} min ${s % 60} s`;
+}, 500);
+function say(text, bad) {
+  $("status").innerHTML = text ? `<div class="msg ${bad ? "bad" : ""}">${text}</div>` : "";
+}
+function setBusy(on) {
+  busy = on;
+  $("join").disabled = on || !placing();
+  for (const id of ["smooth", "keep", "edit"]) $(id).disabled = on;
+  $("melt").disabled = on || !paint.length;
+  for (const b of $("tabs").children) b.disabled = on;
+  drawFoot();
+  for (const id of ["start-over", "get-fbx", "fbx-body", "get-body-fbx", "fbx-joined", "cl-auto", "cl-pose", "cl-fit", "cl-reset", "cl-last", "cl-off"]) $(id).disabled = on;
+  view.classList.toggle("busy", on);
+}
+async function withProgress(label, work) {
+  setBusy(true);
+  say("");
+  loading(label);
+  const timer = setInterval(async () => {
+    try { const p = await (await fetch("/progress")).json(); if (p.text && loadFrom) loading(label, p.text); } catch (e) {}
+  }, 700);
+  try { return await work(); } finally { clearInterval(timer); loading(); setBusy(false); }
+}
+function dispose(object) {
+  object.traverse(o => {
+    if (o.geometry) o.geometry.dispose();
+    if (o.material) for (const m of [].concat(o.material)) { for (const k in m) if (m[k] && m[k].isTexture) m[k].dispose(); m.dispose(); }
+  });
+}
+// how detailed the view is. It is only about the picture on the screen: every step and every download uses the full model.
+const DETAILS = { light: ["Light", "For a computer with 8 GB of memory. Loads the fastest; very close views are a little rough."],
+  balanced: ["Balanced", "Looks nearly the same as the full model, also close by. Best for most computers."],
+  full: ["Full", "Every triangle of your model. Needs 16 GB of memory and a good graphics card, and loads the slowest."] };
+let detailBest = navigator.deviceMemory && navigator.deviceMemory < 8 ? "light" : "balanced";
+let detail = localStorage.getItem("studio-detail");
+if (!DETAILS[detail]) detail = detailBest;
+const modelUrl = (path, how = detail) => `${path}?t=${Date.now()}${how === "full" ? "" : "&view=" + how}`;
+async function loadFile(url) {
+  // while a model is on its way the loading card is shown and nothing else can be started
+  const ownBusy = !busy, ownCard = !loadFrom;
+  if (ownBusy) setBusy(true);
+  if (ownCard) loading("Loading the view", detail === "full" ? "" : "A new model takes a little longer the first time");
+  try { return await new Promise((yes, no) => loader.load(url, yes, undefined, no)); }
+  finally { if (ownCard) loading(); if (ownBusy) setBusy(false); }
+}
+const loadGlb = async url => (await loadFile(url)).scene;
+
+// ---------------------------------------------------------------- camera
+function lookAt(target, distance, angle) {
+  orbit.target.copy(target);
+  camera.position.set(target.x + Math.sin(angle) * distance, target.y + distance * 0.08, target.z + Math.cos(angle) * distance);
+  camera.near = distance / 200; camera.far = distance * 50; camera.updateProjectionMatrix();
+}
+function armEnd(p) {
+  const arms = info.body && info.body.arms;
+  return arms && arms[sideOf(p)] ? arms[sideOf(p)] : null;
+}
+function focus(angle) {
+  const shown = model.joined || model.body || (isPart(tab) && model[tab]);
+  if (!shown) return;
+  const box = new THREE.Box3().setFromObject(shown);
+  const size = box.getSize(new THREE.Vector3());
+  const tall = Math.max(size.y, size.x * 0.6);
+  const close = model.joined ? joinedPart : (placing() ? tab : null);
+  if (close && isHand(close)) {
+    // close on the hand
+    const at = model.joined ? (joinedAt || box.getCenter(new THREE.Vector3())) : rig[close].root.position.clone();
+    lookAt(at, tall * 0.3 / Math.tan(THREE.MathUtils.degToRad(15)), angle);
+  } else if (close && info.body && info.body.neck) {
+    // close on the head and shoulders
+    const n = neckPoint(info.body.neck);
+    const high = tall * 0.42;
+    lookAt(new THREE.Vector3(n.x, n.y + high * 0.12, n.z), high / Math.tan(THREE.MathUtils.degToRad(15)) / 1.6, angle);
+  } else {
+    lookAt(box.getCenter(new THREE.Vector3()), Math.max(size.y, size.x) / Math.tan(THREE.MathUtils.degToRad(15)) / 1.7, angle);
+  }
+}
+$("view-front").onclick = () => focus(0);
+$("view-side").onclick = () => focus(Math.PI / 2);
+$("view-back").onclick = () => focus(Math.PI);
+
+// ---------------------------------------------------------------- loading the models
+async function showSlot(slot, data, fromKeep, how) {
+  info[slot] = data;
+  const object = await loadGlb(modelUrl(`/files/${slot}/model.glb`, how));
+  if (slot === "body") {
+    dropJoined();
+    skins = null;                   // the colours are looked for again when the Colour tab is next opened
+    if (!fromKeep) clearSkeleton(); // another body: its skeleton is gone
+    if (model.body) { scene.remove(model.body); dispose(model.body); }
+    model.body = object;
+    scene.add(object);
+    if (!fromKeep) {
+      // a new body: nothing is on it yet, and every part is placed afresh
+      kept.clear();
+      for (const p of PARTS) if (rig[p]) rig[p].placed = false;
+    }
+  } else {
+    if (joinedPart === slot) dropJoined();
+    if (rig[slot]) { gizmo.detach(); scene.remove(rig[slot].root); dispose(rig[slot].root); }
+    model[slot] = object;
+    const holder = new THREE.Group();
+    holder.add(object);
+    const root = new THREE.Group();
+    root.add(holder);
+    scene.add(root);
+    rig[slot] = { root, holder, placed: false, autoScale: 1, size: 0, seam: 0, roll: 0, mirror: false };
+    kept.delete(slot);
+  }
+}
+
+function setHolder(holder, pivot, mirrored) {
+  // the holder brings the part's anchor to the root's own middle; a mirrored part is flipped left to right
+  holder.scale.set(mirrored ? -1 : 1, 1, 1);
+  holder.position.set(-pivot.x * holder.scale.x, -pivot.y, -pivot.z);
+}
+function headNeckWorld() {
+  return rig.head.holder.localToWorld(neckPoint(info.head.neck));
+}
+function placeHead() {
+  const b = info.body, h = info.head, r = rig.head, { root, holder } = r;
+  root.rotation.set(0, 0, 0);
+  if (b.neck && h.neck) {
+    // neck onto neck, at the same neck width
+    r.autoScale = b.neck.r / h.neck.r;
+    setHolder(holder, toPage(h.neck.x, h.neck.y, (h.neck.z + h.neck.top) / 2), false);
+    root.scale.setScalar(r.autoScale);
+    root.position.set(0, 0, 0);
+    root.updateMatrixWorld(true);
+    const offset = headNeckWorld();          // where the head's neck is with the head at the origin
+    const target = neckPoint(b.neck);
+    if (b.neck.found === "stub") target.y -= 0.5 * b.neck.r;     // a body cut off at the neck: the head's neck goes a little into it
+    root.position.copy(target).sub(offset);
+  } else {
+    // no neck found: the head goes on top of the body at a usual size
+    const bh = b.high[2] - b.low[2], hh = h.high[2] - h.low[2];
+    r.autoScale = 0.17 * bh / hh;
+    setHolder(holder, toPage((h.low[0] + h.high[0]) / 2, (h.low[1] + h.high[1]) / 2, (h.low[2] + h.high[2]) / 2), false);
+    root.scale.setScalar(r.autoScale);
+    root.position.copy(toPage((b.low[0] + b.high[0]) / 2, (b.low[1] + b.high[1]) / 2, b.high[2] - r.autoScale * hh / 2));
+  }
+}
+function handAxisWorld(p) {
+  // the way the hand points now (wrist to fingers)
+  const w = info[p].wrist, { holder } = rig[p];
+  holder.updateWorldMatrix(true, false);
+  return point(w ? w.axis : [1, 0, 0]).transformDirection(holder.matrixWorld);
+}
+function placeHand(p) {
+  const b = info.body, h = info[p], r = rig[p], { root, holder } = r;
+  const w = h.wrist, arm = armEnd(p);
+  root.quaternion.identity();
+  if (w) {
+    // the root's middle is the hand's join point: a little in from its wrist end
+    setHolder(holder, point(w.base).addScaledVector(point(w.axis), w.inset), r.mirror);
+  } else {
+    setHolder(holder, toPage((h.low[0] + h.high[0]) / 2, (h.low[1] + h.high[1]) / 2, (h.low[2] + h.high[2]) / 2), r.mirror);
+  }
+  if (w && arm) {
+    // wrist onto the end of the arm, pointing the way the arm points, at the arm's width
+    r.autoScale = arm.r / w.r;
+    const a = point(w.axis); a.x *= holder.scale.x;
+    const u = point(arm.axis).normalize();
+    root.quaternion.setFromUnitVectors(a.normalize(), u);
+    root.scale.setScalar(r.autoScale);
+    root.position.copy(point(arm.end)).addScaledVector(u, -0.6 * arm.r);
+    return true;
+  }
+  // no arm end found on this side: the hand waits beside the body, at a usual size
+  const bh = b.high[2] - b.low[2], long = w ? w.length : Math.max(h.high[0] - h.low[0], h.high[1] - h.low[1], h.high[2] - h.low[2]);
+  r.autoScale = 0.115 * bh / long;
+  root.scale.setScalar(r.autoScale);
+  root.position.copy(toPage((sideOf(p) === "left" ? b.high[0] : b.low[0]) * 1.15, (b.low[1] + b.high[1]) / 2, b.low[2] + 0.55 * bh));
+  return false;
+}
+function autoPlace(p) {
+  // puts a part on the body by itself; false when it could not find where
+  if (!model.body || !rig[p]) return true;
+  const r = rig[p];
+  r.size = r.seam = r.roll = 0;
+  const found = isHand(p) ? placeHand(p) : (placeHead(), true);
+  r.root.updateMatrixWorld(true);
+  r.placed = true;
+  return found;
+}
+function sliderText() {
+  $("size-text").textContent = Math.round(Math.pow(2, $("size").value / 100) * 100) + "%";
+  const s = +$("seam").value;
+  $("seam-text").textContent = s === 0 ? "automatic" : isHand(part) ? (s > 0 ? "nearer the fingers" : "nearer the arm") : (s > 0 ? "higher" : "lower");
+  $("roll-text").textContent = $("roll").value + "°";
+}
+
+// ---------------------------------------------------------------- the tabs
+function refresh(look) {
+  // shows what belongs to the open tab, and nothing else
+  if (isPart(tab)) part = tab;
+  const on = placing(), r = rig[part];
+  let lost = false;
+  if (on && !r.placed) lost = !autoPlace(part);
+  for (const b of $("tabs").children) {
+    const t = b.dataset.tab;
+    b.classList.toggle("on", t === tab);
+    b.classList.toggle("kept", kept.has(t) || (t === "body" && !!model.body) || (t === "skeleton" && !!bones) || (t === "clothes" && clothPieces > 0) || (t === "blink" && !!(blink && blink.made)));
+    b.textContent = cap(NAMES[t]);
+  }
+  $("tab-body").classList.toggle("hide", tab !== "body");
+  $("tab-part").classList.toggle("hide", !isPart(tab));
+  $("tab-colour").classList.toggle("hide", tab !== "colour");
+  $("tab-blink").classList.toggle("hide", tab !== "blink");
+  if (tab === "colour") drawColour();
+  $("tab-skeleton").classList.toggle("hide", tab !== "skeleton");
+  drawSkeletonTab();
+  $("tab-pose").classList.toggle("hide", tab !== "pose");
+  $("tab-clothes").classList.toggle("hide", tab !== "clothes");
+  $("tab-download").classList.toggle("hide", tab !== "download");
+  drawLibrary();
+  drawDownload();
+  // the body tab
+  const db = $("drop-body");
+  db.classList.toggle("ready", !!model.body);
+  db.innerHTML = model.body ? `<b>Body loaded</b><small>${info.body.name || ""} · ${(info.body.triangles / 1000).toFixed(0)}k triangles · drop another to start over</small>`
+                            : `<b>Drop the body model here</b><small>GLB, or FBX / OBJ with its pictures</small>`;
+  $("body-parts").textContent = kept.size ? "On the body now: " + [...kept].map(k => NAMES[k]).join(", ") + "." : "";
+  $("download-body").classList.toggle("hide", !model.body);
+  $("body-size").classList.toggle("hide", !model.body || !!model.joined);
+  $("fbx-body").classList.toggle("hide", !model.body);
+  // the part tab
+  const name = NAMES[part], hand = isHand(part), loaded = !!model[part], done = kept.has(part);
+  const dp = $("drop-part");
+  dp.classList.toggle("ready", loaded);
+  dp.innerHTML = loaded ? `<b>${cap(name)} loaded</b><small>${info[part].name || ""} · ${(info[part].triangles / 1000).toFixed(0)}k triangles · drop another to change it</small>`
+                        : `<b>Drop the ${name} model here</b><small>${hand ? "one hand, for the body's own " + sideOf(part) + " arm" : "GLB, or FBX / OBJ with its pictures"}</small>`;
+  const note = $("part-note");
+  note.classList.toggle("good", done);
+  note.textContent = done ? `✓ The ${name} is on the body. Drop another ${name} model here to replace it.`
+    : !model.body ? "Load the body first, in the Body step."
+    : hand ? `The ${name} goes on the body's own ${sideOf(part)} arm (on the ${sideOf(part) === "left" ? "right" : "left"} of the screen when the body faces you).` : "";
+  note.classList.toggle("hide", !note.textContent);
+  $("place").classList.toggle("hide", !on);
+  $("join").classList.toggle("hide", !on);
+  $("done").classList.toggle("hide", !model.joined || tab !== joinedPart);
+  $("place-title").textContent = hand ? `Put the ${name} on the arm` : "Put the head on the neck";
+  $("size-name").textContent = hand ? "Hand" : "Head";
+  $("join").textContent = `Join the ${name}`;
+  $("keep").textContent = `Keep the ${model.joined ? NAMES[joinedPart] : name}`;
+  for (const id of ["roll-row", "mirror-row"]) $(id).classList.toggle("hide", !hand);
+  $("oldhead-row").classList.toggle("hide", hand || !(info.body && info.body.neck && info.body.neck.found === "head"));
+  if (on) { $("size").value = r.size; $("seam").value = r.seam; $("roll").value = r.roll; $("mirror").checked = r.mirror; sliderText(); }
+  // the scene: the body (or the join being checked), and only this tab's part
+  if (model.body) model.body.visible = !model.joined;
+  for (const p of PARTS) if (rig[p]) rig[p].root.visible = p === tab && !kept.has(p) && !model.joined;
+  drawPoseTab();
+  drawClothesTab();
+  drawBlinkTab();
+  drawHelp();
+  if (on) gizmo.attach(r.root); else if (gizmo.object !== handle && !(gizmo.object && (gizmo.object.isBone || gizmo.object.userData.clothes))) gizmo.detach();
+  hideOldHead();
+  setBusy(busy);
+  if (look) focus(0);
+  return !lost;
+}
+function hint() {
+  // one line that says what to do in the open tab
+  say(tab === "download" ? (posed ? "The finished character. Pick a file type on the left." : model.body ? "Find the skeleton first, or download the body only." : "Load the body first, in the Body step.")
+    : tab === "clothes" ? (!model.body ? "Load the body first, in the Body step." : !bones ? "Find the skeleton first, in the Skeleton step."
+                        : cloth ? "Put the clothes over the body (Move, Turn, Size or Auto place), then press Fit." : "Drop a piece of clothing.")
+    : tab === "pose" ? (!model.body ? "Load the body first, in the Body step." : !bones ? "Find the skeleton first, in the Skeleton step."
+                        : posed ? "Click a joint (a dot), then drag a ring to bend the body there." : "Getting the body ready to bend…")
+    : tab === "skeleton" ? (!model.body ? "Load the body first, in the Body step." : bones ? "Click a joint (a dot) to move it. Turn the view to check it from the side too." : "Press Find the skeleton.")
+    : tab === "blink" ? (!model.body ? "Load the body first, in the Body step." : blink && blink.made && !blinkEditing ? "The blink is made. Try it with the slider or the Blink button."
+                        : "Drag the points so the blue line follows the upper lid and the orange line the lower lid, then press Make the blink.")
+    : tab === "colour" ? (model.body ? "Pick the skin colour for the whole character, then press Apply." : "Load the body first, in the Body step.")
+    : tab === "body" ? (model.body ? "The body with the parts joined so far. Open a part's step to add it." : "Drop a body model on the left.")
+    : kept.has(tab) ? `The ${NAMES[tab]} is already on the body.`
+    : placing() ? (isHand(tab) ? "Check the hand sits on the end of the arm and faces the right way (Roll turns it round the arm), then press Join."
+                               : "Check the head sits on the neck (drag the arrows to move it), then press Join.")
+    : model.body ? `Drop the ${NAMES[tab]} model on the left.` : "Load the body first, in the Body step.");
+}
+function show(look) {
+  // refresh, with the hint for the tab (or the warning that a hand could not be placed by itself)
+  if (refresh(look)) hint();
+  else say(`The end of the ${sideOf(part)} arm was not found on this body. Put the hand in place with Move and Turn.`, true);
+}
+async function openTab(name) {
+  if (busy || name === tab) return;
+  // a join that was being checked is kept when the user moves on (Undo is the way to throw it away)
+  if (model.joined && name !== joinedPart && !(await keepJoin())) return;
+  setBrush(false);
+  if (paint.length) { paint.length = 0; drawPaint(); }
+  setKnife(false);
+  treeReady = false;                 // the brush gets ready again for what the next step paints on
+  if (tab === "body") $("bs-reset").onclick();      // a size that was not applied is dropped
+  tab = name;
+  $("notes").innerHTML = "";
+  show(true);
+  if (tab === "colour" && model.body && skins === null) lookColours();
+  if (tab === "blink") openBlink();
+  if (tab === "pose" || tab === "clothes" || tab === "download") openPose();
+}
+for (const b of $("tabs").children) b.onclick = () => openTab(b.dataset.tab);
+// the open step's name over its panel, and the two buttons under it
+const stepNames = () => [...$("tabs").children].filter(b => !b.classList.contains("hide")).map(b => b.dataset.tab);
+function drawFoot() {
+  const steps = stepNames(), i = steps.indexOf(tab);
+  $("step-name").textContent = cap(NAMES[tab]);
+  $("step-count").textContent = `Step ${i + 1} of ${steps.length}`;
+  $("step-icon").dataset.i = tab;
+  $("prev-step").disabled = busy || i <= 0;
+  $("next-step").disabled = busy || i >= steps.length - 1;
+  drawIcons();
+}
+$("prev-step").onclick = () => openTab(stepNames()[stepNames().indexOf(tab) - 1]);
+$("next-step").onclick = () => openTab(stepNames()[stepNames().indexOf(tab) + 1]);
+
+function hideOldHead() {
+  // the body's own head is hidden in the view (the join removes it), so the new head is easy to see
+  const n = info.body && info.body.neck;
+  const on = !!(n && n.found === "head" && !$("oldhead").checked && tab === "head" && placing());
+  if (n) clip.constant = n.z;
+  if (model.body) model.body.traverse(o => {
+    if (o.material) for (const m of [].concat(o.material)) { m.clippingPlanes = on ? [clip] : null; m.needsUpdate = true; }
+  });
+}
+$("oldhead").onchange = hideOldHead;
+
+$("auto").onclick = () => { if (placing()) { rig[part].placed = false; show(true); } };
+$("mirror").onchange = () => { if (placing()) { rig[part].mirror = $("mirror").checked; rig[part].placed = false; show(false); } };
+// every slider gets a - and a + for exact steps: 1% for the sizes (their sliders are not even in %), 1 for the rest
+const IN_PERCENT = new Set(["size", "bs-size", "bs-height", "bs-width"]);
+for (const slider of document.querySelectorAll("input[type=range]")) {
+  const row = document.createElement("div");
+  row.className = "stepper";
+  slider.before(row);
+  if (IN_PERCENT.has(slider.id)) slider.step = "any";
+  const go = way => {
+    const v = +slider.value;
+    slider.value = IN_PERCENT.has(slider.id) ? 100 * Math.log2(Math.max(1, Math.round(Math.pow(2, v / 100) * 100) + way) / 100) : v + way;
+    slider.dispatchEvent(new Event("input"));
+    slider.dispatchEvent(new Event("change"));
+  };
+  const button = (text, name, way) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.textContent = text; b.title = name; b.setAttribute("aria-label", name);
+    let wait = 0, again = 0;
+    const stop = () => { clearTimeout(wait); clearInterval(again); };
+    b.onpointerdown = e => { if (e.button) return; go(way); stop(); wait = setTimeout(() => { again = setInterval(() => go(way), 70); }, 450); };
+    b.onpointerup = b.onpointerleave = b.onpointercancel = stop;
+    b.onclick = e => { if (e.detail === 0) go(way); };          // the keyboard (Enter or Space)
+    return b;
+  };
+  row.append(button("\u2212", "A little less", -1), slider, button("+", "A little more", 1));
+}
+$("size").oninput = () => {
+  // the size changes round the join point (the neck, the wrist), so that stays where it was put
+  sliderText();
+  if (!placing()) return;
+  const r = rig[part], root = r.root;
+  r.size = +$("size").value;
+  const keep = part === "head" && info.head.neck ? headNeckWorld() : null;
+  root.scale.setScalar(r.autoScale * Math.pow(2, r.size / 100));
+  root.updateMatrixWorld(true);
+  if (keep) { const now = headNeckWorld(); root.position.add(keep.sub(now)); root.updateMatrixWorld(true); }
+};
+$("roll").oninput = () => {
+  // turns the hand round its own length, so the palm faces the right way
+  sliderText();
+  if (!placing() || !isHand(part)) return;
+  const r = rig[part];
+  r.root.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(handAxisWorld(part), THREE.MathUtils.degToRad($("roll").value - r.roll)));
+  r.roll = +$("roll").value;
+};
+$("seam").oninput = () => { sliderText(); if (placing()) rig[part].seam = +$("seam").value; };
+function mode(name) {
+  gizmo.setMode(name);
+  $("mode-move").classList.toggle("on", name === "translate");
+  $("mode-turn").classList.toggle("on", name === "rotate");
+}
+$("mode-move").onclick = () => mode("translate");
+$("mode-turn").onclick = () => mode("rotate");
+
+async function upload(slot, files) {
+  files = [...files];
+  if (busy || !files.length) return;
+  if (!files.some(f => /\.(glb|gltf|fbx|obj)$/i.test(f.name))) { say("Give a GLB, FBX or OBJ model file.", true); return; }
+  if (slot !== "body" && !model.body) { say("Load the body first, in the Body step.", true); return; }
+  $("notes").innerHTML = "";
+  const name = NAMES[slot];
+  try {
+    const data = await withProgress(`Loading the ${name}`, async () => {
+      for (let i = 0; i < files.length; i++) {
+        say(`Loading the ${name} · sending ${files[i].name}`);
+        const sent = await (await fetch(`/upload?slot=${slot}&name=${encodeURIComponent(files[i].name)}&first=${i === 0 ? 1 : 0}`, { method: "POST", body: files[i] })).json();
+        if (!sent.ok) throw new Error(sent.error);
+      }
+      const answer = await (await fetch(`/prepare?slot=${slot}`, { method: "POST" })).json();
+      if (!answer.ok) throw new Error(answer.error);
+      return answer.info;
+    });
+    await loaded(slot, data);
+  } catch (e) { say(e.message || String(e), true); }
+}
+async function loaded(slot, data) {
+  // a model that has just arrived in its slot (dropped, or picked from the library) is shown
+  const name = NAMES[slot];
+  {
+    say(`Showing the ${name}…`);
+    if (slot === "clothes") { await showCloth(data); drawClothesTab(); say("Put the clothes over the body (Move, Turn, Size or Auto place), then press Fit."); return; }
+    await showSlot(slot, data);
+    show(true);
+    if (slot === "body") say("Body loaded. Now open the Head, Left hand or Right hand step and drop that part.");
+    else if (isHand(slot) && !data.wrist) say("The wrist of this hand model was not found. Place it by hand with Move and Turn.", true);
+  }
+}
+
+// ---------------------------------------------------------------- grid lines, and measuring one hand against the other
+function bodyMid() {
+  // the middle line of the body on the floor. It is taken from the neck, which stays where it is when a hand is
+  // joined on (the outline of the body does not: it grows to one side with the first hand)
+  const b = info.body, n = b.neck;
+  return n ? toPage(n.x, n.y, b.low[2]) : toPage((b.low[0] + b.high[0]) / 2, (b.low[1] + b.high[1]) / 2, b.low[2]);
+}
+let grid = null;
+function drawGrid() {
+  // two upright sheets of lines through the middle of the body (seen from the front and from the side) and one on the floor
+  if (grid) { scene.remove(grid); dispose(grid); grid = null; }
+  const on = $("grid").checked && !!model.body;
+  $("grid-note").textContent = on ? "one square = 5% of the body's height" : "";
+  if (!on) return;
+  const b = info.body, h = b.high[2] - b.low[2], step = 0.05 * h, n = 16;
+  const mid = bodyMid();
+  const thin = [], bold = [];
+  for (let i = -n; i <= n; i++) {
+    const t = i * step, to = (i % 5 === 0 ? bold : thin), far = n * step;
+    to.push(mid.x + t, mid.y, mid.z, mid.x + t, mid.y + 1.5 * far, mid.z);                 // front sheet, upright lines
+    to.push(mid.x, mid.y, mid.z + t, mid.x, mid.y + 1.5 * far, mid.z + t);                 // side sheet, upright lines
+    to.push(mid.x + t, mid.y, mid.z - far, mid.x + t, mid.y, mid.z + far);                 // floor
+    to.push(mid.x - far, mid.y, mid.z + t, mid.x + far, mid.y, mid.z + t);
+  }
+  for (let j = 0; j <= 1.5 * n; j++) {
+    const y = mid.y + j * step, to = (j % 5 === 0 ? bold : thin), far = n * step;
+    to.push(mid.x - far, y, mid.z, mid.x + far, y, mid.z);                                 // level lines
+    to.push(mid.x, y, mid.z - far, mid.x, y, mid.z + far);
+  }
+  grid = new THREE.Group();
+  for (const [pts, opacity] of [[thin, 0.16], [bold, 0.42]]) {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(pts, 3));
+    grid.add(new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0x9fc2ff, transparent: true, opacity })));
+  }
+  scene.add(grid);
+}
+$("grid").onchange = drawGrid;
+
+// ---------------------------------------------------------------- reference pictures: a front and a side picture in the view
+// Each picture stands upright through the middle of the body, as tall as the body, feet on the floor: the front
+// one faces the front, the side one stands across it. They are only read in the browser, never sent anywhere.
+const refs = { front: null, side: null };       // { mesh, wide (the picture's width / height) }
+function refHeight() {
+  const b = info.body;
+  return b ? b.high[2] - b.low[2] : 1;
+}
+function drawRefs() {
+  const on = $("ref").checked;
+  $("ref-box").classList.toggle("hide", !on);
+  const mid = info.body ? bodyMid() : new THREE.Vector3(), h = refHeight();
+  const fade = $("ref-fade").value / 100, top = $("ref-top").checked;
+  for (const k of ["front", "side"]) {
+    const r = refs[k];
+    $(`ref-${k}-tools`).classList.toggle("hide", !r);
+    $(`ref-${k}-clear`).disabled = !r;
+    if (!r) continue;
+    const tall = h * Math.pow(2, $(`ref-${k}-size`).value / 100);
+    const up = h * $(`ref-${k}-up`).value / 200, across = h * $(`ref-${k}-across`).value / 200;
+    r.mesh.visible = on;
+    r.mesh.scale.set(tall * r.wide * ($(`ref-${k}-flip`).checked ? -1 : 1), tall, 1);
+    r.mesh.position.set(mid.x + (k === "front" ? across : 0), mid.y + tall / 2 + up, mid.z + (k === "side" ? across : 0));
+    r.mesh.material.opacity = fade;
+    r.mesh.material.depthTest = !top;
+    r.mesh.renderOrder = top ? 5 : 0;
+  }
+}
+function dropRef(k) {
+  const r = refs[k];
+  if (!r) return;
+  scene.remove(r.mesh);
+  r.mesh.material.map.dispose(); r.mesh.material.dispose(); r.mesh.geometry.dispose();
+  refs[k] = null;
+  $(`ref-${k}-name`).textContent = `Choose the ${k} picture…`;
+  $(`ref-${k}-file`).value = "";
+}
+for (const k of ["front", "side"]) {
+  $(`ref-${k}-file`).onchange = async e => {
+    const file = e.target.files[0];
+    if (!file) return;
+    try {
+      const picture = await createImageBitmap(file, { imageOrientation: "flipY" });
+      dropRef(k);
+      const map = new THREE.CanvasTexture(picture);
+      map.colorSpace = THREE.SRGBColorSpace;
+      map.flipY = false;
+      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1),
+        new THREE.MeshBasicMaterial({ map, transparent: true, side: THREE.DoubleSide, depthWrite: false, toneMapped: false }));
+      if (k === "side") mesh.rotation.y = Math.PI / 2;        // across the body, seen from the Side view
+      scene.add(mesh);
+      refs[k] = { mesh, wide: picture.width / picture.height };
+      $(`ref-${k}-name`).textContent = file.name;
+      for (const id of ["size", "up", "across"]) $(`ref-${k}-${id}`).value = 0;
+      drawRefs();
+      $(k === "front" ? "view-front" : "view-side").click();
+    } catch (err) { say("That picture could not be read. Use a PNG, JPG or WebP file.", true); }
+  };
+  $(`ref-${k}-clear`).onclick = () => { dropRef(k); drawRefs(); };
+  for (const id of ["size", "up", "across"]) $(`ref-${k}-${id}`).oninput = drawRefs;
+  $(`ref-${k}-flip`).onchange = drawRefs;
+}
+$("ref").onchange = drawRefs;
+$("ref-fade").oninput = drawRefs;
+$("ref-top").onchange = drawRefs;
+
+let placingSaved = {};             // how each hand was put when it was joined (from the server)
+const otherHand = p => (p === "hand_left" ? "hand_right" : "hand_left");
+function handMeasure(p) {
+  // size and place of a hand that is being put on, in the body's own measure (1 = the body's height)
+  const b = info.body, h = info[p], r = rig[p];
+  if (!b || !h || !r) return null;
+  const bh = b.high[2] - b.low[2], w = h.wrist;
+  const long = (w ? w.length : Math.max(h.high[0] - h.low[0], h.high[1] - h.low[1], h.high[2] - h.low[2])) * r.root.scale.x;
+  const mid = bodyMid();
+  const at = r.root.position, way = handAxisWorld(p).normalize();
+  return { length: long / bh, side: Math.abs(at.x - mid.x) / bh, high: (at.y - mid.y) / bh, front: (at.z - mid.z) / bh,
+           way: [Math.abs(way.x), way.y, way.z], quat: r.root.quaternion.toArray(), left: sideOf(p) === "left" };
+}
+function otherMeasure(p) {
+  const o = otherHand(p);
+  if (rig[o] && rig[o].placed && model[o] && !kept.has(o) && !model.joined) return handMeasure(o);
+  return placingSaved[o] || null;
+}
+const angleBetween = (a, b) => THREE.MathUtils.radToDeg(Math.acos(Math.min(1, Math.max(-1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2]))));
+function drawMeasure() {
+  const on = isHand(tab) && placing() && !!rig[tab];
+  $("measure").classList.toggle("hide", !on);
+  if (!on) return;
+  const me = handMeasure(tab), other = otherMeasure(tab);
+  const pc = v => (v * 100).toFixed(1);
+  const rows = [["Size (length)", "length"], ["From the middle", "side"], ["Height", "high"], ["To the front", "front"]];
+  let html = `<tr><th></th><th>This hand</th>${other ? `<th>The other</th><th>Apart</th>` : ""}</tr>`;
+  for (const [label, k] of rows) {
+    const d = other ? me[k] - other[k] : 0;
+    html += `<tr class="${!other ? "" : Math.abs(d) < 0.0015 ? "same" : "diff"}"><td>${label}</td><td>${pc(me[k])}</td>` +
+      (other ? `<td>${pc(other[k])}</td><td>${d >= 0 ? "+" : ""}${pc(d)}</td>` : "") + `</tr>`;
+  }
+  if (other) {
+    const a = angleBetween(me.way, other.way);
+    html += `<tr class="${a < 0.6 ? "same" : "diff"}"><td>Direction</td><td></td><td></td><td>${a.toFixed(1)}°</td></tr>`;
+  }
+  if ($("measure-table").dataset.html !== html) { $("measure-table").innerHTML = html; $("measure-table").dataset.html = html; }
+  $("match-hand").classList.toggle("hide", !other);
+  $("match-hand").textContent = `Match the ${NAMES[otherHand(tab)]}`;
+  $("match-hand").disabled = busy;
+}
+setInterval(drawMeasure, 250);
+$("match-hand").onclick = () => {
+  // this hand takes the other hand's length, and its place and direction mirrored across the middle of the body
+  const p = tab, other = isHand(p) && placing() ? otherMeasure(p) : null;
+  if (!other) return;
+  const b = info.body, h = info[p], r = rig[p], bh = b.high[2] - b.low[2];
+  const mid = bodyMid();
+  const own = h.wrist ? h.wrist.length : Math.max(h.high[0] - h.low[0], h.high[1] - h.low[1], h.high[2] - h.low[2]);
+  const scale = other.length * bh / own;
+  r.size = Math.max(-300, Math.min(300, 100 * Math.log2(scale / r.autoScale)));
+  r.root.scale.setScalar(scale);
+  // the other hand's turn, mirrored left to right; then this hand's own length is laid exactly on the mirrored direction
+  const q = other.quat;
+  r.root.quaternion.set(q[0], -q[1], -q[2], q[3]);
+  r.root.updateMatrixWorld(true);
+  const sign = sideOf(p) === "left" ? 1 : -1;
+  const aim = new THREE.Vector3(sign * other.way[0], other.way[1], other.way[2]).normalize();
+  r.root.quaternion.premultiply(new THREE.Quaternion().setFromUnitVectors(handAxisWorld(p).normalize(), aim));
+  r.root.position.set(mid.x + sign * other.side * bh, mid.y + other.high * bh, mid.z + other.front * bh);
+  r.root.updateMatrixWorld(true);
+  r.roll = 0;
+  $("size").value = r.size; $("roll").value = 0; sliderText();
+  drawMeasure();
+  say(`This hand now has the ${NAMES[otherHand(p)]}'s size, and its place and direction mirrored. Change it if you like, then press Join.`);
+};
+
+// ---------------------------------------------------------------- the knife: cut a piece off a part
+// The knife is a round blade in the view. Its own up (+Y) points at the piece that goes.
+const knife = new THREE.Group();
+{
+  const blade = new THREE.Mesh(new THREE.CircleGeometry(1, 64),
+    new THREE.MeshBasicMaterial({ color: 0xff8a1f, transparent: true, opacity: 0.32, side: THREE.DoubleSide, depthWrite: false, depthTest: false }));   // seen through the model
+  blade.rotation.x = -Math.PI / 2;
+  const rim = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(
+    Array.from({ length: 96 }, (_, i) => new THREE.Vector3(Math.cos(i / 96 * 2 * Math.PI), 0, Math.sin(i / 96 * 2 * Math.PI)))),
+    new THREE.LineBasicMaterial({ color: 0xffb060, depthTest: false }));
+  const red = new THREE.MeshBasicMaterial({ color: 0xff3b30, depthTest: false, transparent: true, opacity: 0.9 });
+  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.5, 12), red);
+  stem.position.y = 0.25;
+  const tip = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.22, 16), red);
+  tip.position.y = 0.6;
+  knife.add(blade, rim, stem, tip);
+}
+knife.visible = false;
+scene.add(knife);
+const knifeGizmo = new TransformControls(camera, renderer.domElement);
+knifeGizmo.setSize(0.7);
+knifeGizmo.addEventListener("dragging-changed", e => { orbit.enabled = !e.value; });
+scene.add(knifeGizmo.getHelper());
+let knifeOn = false, knifeBase = 1, knifeFor = null;
+const bodySizeSame = () => ["bs-size", "bs-height", "bs-width"].every(id => +$(id).value === 0);   // no size waiting to be applied
+const knifeObject = s => (s === "body" ? model.body : rig[s] && rig[s].holder);       // what holds the model in its own axes
+function knifeCan() {
+  // the knife works on the part of the open step while it is still on its own (not joined, not kept)
+  if (busy || model.joined || !["body", "head", "hand_left", "hand_right"].includes(tab) || !model[tab]) return false;
+  if (tab === "body") return bodySizeSame();
+  return !!rig[tab] && !kept.has(tab);
+}
+function knifeStart() {
+  // a first place for the knife: across the neck of a body or head, across the wrist of a hand
+  const s = tab, d = info[s], holder = knifeObject(s);
+  holder.updateWorldMatrix(true, false);
+  const scale = new THREE.Vector3().setFromMatrixScale(holder.matrixWorld).y;
+  let at, up, size;
+  if (s.startsWith("hand") && d.wrist) {
+    at = point(d.wrist.base).addScaledVector(point(d.wrist.axis), 1.5 * d.wrist.inset);
+    up = point(d.wrist.axis).negate();
+    size = 1.8 * d.wrist.r;
+  } else if (d.neck) {
+    // a body is cut a little above the bottom of its neck (clear of the shoulders), a head right at its neck
+    at = toPage(d.neck.x, d.neck.y, d.neck.z + (s === "body" ? Math.min(1.5 * d.neck.r, 0.6 * (d.neck.top - d.neck.z)) : 0));
+    up = new THREE.Vector3(0, s === "body" ? 1 : -1, 0);
+    size = (s === "body" ? 1.6 : 2.2) * d.neck.r;
+  } else {
+    at = toPage((d.low[0] + d.high[0]) / 2, (d.low[1] + d.high[1]) / 2, (d.low[2] + d.high[2]) / 2);
+    up = new THREE.Vector3(0, 1, 0);
+    size = 0.3 * Math.max(d.high[0] - d.low[0], d.high[1] - d.low[1]);
+  }
+  knife.position.copy(holder.localToWorld(at));
+  knife.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), up.transformDirection(holder.matrixWorld));
+  knifeBase = size * scale;
+  $("kn-size").value = 0;
+  knife.scale.setScalar(knifeBase);
+}
+function knifeArm(side) {
+  // puts the knife on an arm of the body, close to the shoulder: the arm is followed from its end towards the body, cut
+  // by cut, until the body itself is next to it; the knife goes just before that, square to the arm
+  const body = model.body, way = side === "left" ? 1 : -1, tall = info.body.high[2] - info.body.low[2];
+  body.updateWorldMatrix(true, true);
+  const own = [], v = new THREE.Vector3(), top = info.body.neck ? info.body.neck.z : Infinity;
+  let tip = null;
+  body.traverse(o => {
+    if (!o.isMesh) return;
+    const at = o.geometry.attributes.position;
+    for (let i = 0; i < at.count; i++) {
+      v.fromBufferAttribute(at, i).applyMatrix4(o.matrixWorld);
+      if (v.x * way < 0.02 * tall || v.y > top) continue;             // the other side, or the head
+      own.push(v.x, v.y, v.z);
+      if (!tip || v.x * way > tip.x * way) tip = v.clone();
+    }
+  });
+  if (!tip) return false;
+  const arm = armEnd("hand_" + side), step = 0.01 * tall, reach = 0.08 * tall;
+  let at = arm ? toPage(...arm.end) : tip, dir = arm ? point(arm.axis).negate() : new THREE.Vector3(-way, 0, 0);
+  const walk = [];
+  for (let k = 0; k < 60; k++) {
+    const near = [], mid = new THREE.Vector3();
+    for (let i = 0; i < own.length; i += 3) {
+      const x = own[i] - at.x, y = own[i + 1] - at.y, z = own[i + 2] - at.z, d = x * dir.x + y * dir.y + z * dir.z;
+      if (Math.abs(d) > step / 2) continue;
+      const far = Math.sqrt(Math.max(0, x * x + y * y + z * z - d * d));
+      if (far < reach) near.push([own[i], own[i + 1], own[i + 2], far]);
+    }
+    if (near.length < 8) { if (k > 4) break; at = at.clone().addScaledVector(dir, step); continue; }
+    // the arm itself: what lies round the middle, outwards until there is a gap
+    near.sort((a, b) => a[3] - b[3]);
+    let last = near.length;
+    for (let i = Math.floor(near.length / 4); i < near.length - 1; i++) if (near[i + 1][3] - near[i][3] > 0.007 * tall) { last = i + 1; break; }
+    const r = near[last - 1][3], usual = walk.slice(-8).map(w => w.r).sort((a, b) => a - b)[Math.floor(Math.min(walk.length, 8) / 2)];
+    if (k * step > 0.12 * tall && r > 1.3 * usual) break;         // suddenly much wider: the arm runs into the body (the armpit)
+    for (let i = 0; i < last; i++) mid.add(v.set(near[i][0], near[i][1], near[i][2]));
+    mid.divideScalar(last);
+    walk.push({ at: mid, r });
+    if (walk.length > 6) dir = mid.clone().sub(walk[walk.length - 7].at).normalize();
+    at = mid.clone().addScaledVector(dir, step);
+  }
+  if (walk.length < 8) return false;
+  const spot = walk[Math.max(0, walk.length - 4)], size = spot.r;
+  knife.position.copy(spot.at);
+  knife.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().negate());
+  knifeBase = 1.25 * size;
+  $("kn-size").value = 0;
+  knife.scale.setScalar(knifeBase);
+  return true;
+}
+function knifeMode(name) {
+  knifeGizmo.setMode(name);
+  $("kn-move").classList.toggle("on", name === "translate");
+  $("kn-turn").classList.toggle("on", name === "rotate");
+}
+function setKnife(on) {
+  knifeOn = on && knifeCan();
+  if (knifeOn && knifeFor !== tab + ":" + (info[tab] && info[tab].triangles)) {
+    knifeStart();
+    knifeFor = tab + ":" + info[tab].triangles;
+  }
+  knife.visible = knifeOn;
+  if (knifeOn) { knifeGizmo.attach(knife); knifeMode("translate"); } else knifeGizmo.detach();
+  // the part's own Move / Turn handle steps aside while the knife is out
+  gizmo.getHelper().visible = !knifeOn;
+  gizmo.enabled = !knifeOn;
+  $("kn-on").textContent = knifeOn ? "Put the knife away" : "Take the knife";
+  $("kn-on").classList.toggle("on", knifeOn);
+  $("kn-tools").classList.toggle("hide", !knifeOn);
+  $("kn-spots").classList.toggle("hide", tab !== "body");
+}
+function drawKnife() {
+  const can = knifeCan();
+  if (knifeOn && !can) setKnife(false);
+  $("knife-box").classList.toggle("hide", !can && !(undoLeft.cut[tab] > 0 && !busy && !model.joined && !!model[tab] && !kept.has(tab)));
+  $("kn-on").disabled = !can;
+  const left = undoLeft.cut[tab] || 0;
+  $("kn-undo").disabled = busy || !left;
+  $("kn-undo").textContent = "Undo the last cut" + (left > 1 ? ` (${left} left)` : "");
+}
+setInterval(drawKnife, 250);
+$("kn-on").onclick = () => setKnife(!knifeOn);
+$("kn-move").onclick = () => knifeMode("translate");
+$("kn-turn").onclick = () => knifeMode("rotate");
+$("kn-neck").onclick = () => { if (knifeOn) knifeStart(); };
+for (const [id, side] of [["kn-arm-l", "left"], ["kn-arm-r", "right"]]) $(id).onclick = () => {
+  if (!knifeOn || busy) return;
+  if (knifeArm(side)) say(`The knife is on the ${side} arm. Move or turn it if you want, then press Cut here.`);
+  else say("The arm was not found. Double-click the arm to bring the knife there, then turn it.", true);
+};
+$("kn-flip").onclick = () => { knife.rotateX(Math.PI); };
+$("kn-size").oninput = () => { knife.scale.setScalar(knifeBase * Math.pow(2, $("kn-size").value / 100)); };
+renderer.domElement.addEventListener("dblclick", e => {
+  // the knife jumps to the spot on the model that was double-clicked
+  if (!knifeOn || busy) return;
+  const box = renderer.domElement.getBoundingClientRect();
+  ray.setFromCamera(new THREE.Vector2((e.clientX - box.left) / box.width * 2 - 1, -(e.clientY - box.top) / box.height * 2 + 1), camera);
+  const hit = ray.intersectObject(knifeObject(tab), true)[0];
+  if (hit) knife.position.copy(hit.point);
+});
+async function knifeAfter(slot, answer, text) {
+  undoLeft.cut[slot] = answer.undo;
+  if (slot === "body") { sessionStorage.setItem("studio-cut", text); location.reload(); return; }      // what was built on the body is found again
+  setKnife(false);
+  knifeFor = null;
+  await loaded(slot, answer.info);
+  say(text);
+}
+$("kn-cut").onclick = async () => {
+  if (busy || !knifeOn) return;
+  const slot = tab, holder = knifeObject(slot);
+  holder.updateWorldMatrix(true, false);
+  knife.updateMatrixWorld(true);
+  // the knife in the model's own axes (the server's: Z up), whatever way the part is turned or sized in the view
+  const at = holder.worldToLocal(knife.position.clone());
+  const up = new THREE.Vector3(0, 1, 0).applyQuaternion(knife.quaternion)
+    .applyMatrix3(new THREE.Matrix3().setFromMatrix4(holder.matrixWorld).transpose()).normalize();
+  const size = knife.scale.x / new THREE.Vector3().setFromMatrixScale(holder.matrixWorld).y;
+  const body = { slot, point: [at.x, -at.z, at.y], normal: [up.x, -up.z, up.y], radius: size };
+  try {
+    const answer = await withProgress("Cutting", async () =>
+      (await fetch("/cut", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })).json());
+    if (!answer.ok) throw new Error(answer.error);
+    await knifeAfter(slot, answer, `Cut: ${Math.round(100 * answer.cut.share)}% of the model was removed. Undo the last cut brings it back.`);
+  } catch (e) { say(e.message || String(e), true); }
+};
+$("kn-undo").onclick = async () => {
+  if (busy || !(undoLeft.cut[tab] > 0)) return;
+  const slot = tab;
+  try {
+    const answer = await withProgress("Taking the last cut back", async () =>
+      (await fetch("/cut", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slot, undo: true }) })).json());
+    if (!answer.ok) throw new Error(answer.error);
+    await knifeAfter(slot, answer, "Taken back. The part is as it was before the last cut.");
+  } catch (e) { say(e.message || String(e), true); }
+};
+
+// ---------------------------------------------------------------- the body's size
+const bodySize = () => ({ size: Math.pow(2, $("bs-size").value / 100), height: Math.pow(2, $("bs-height").value / 100), width: Math.pow(2, $("bs-width").value / 100) });
+function drawBodySize() {
+  // the view shows the new size at once; the model itself changes on Apply
+  const s = bodySize();
+  for (const k of ["size", "height", "width"]) $(`bs-${k}-text`).textContent = Math.round(s[k] * 100) + "%";
+  const changed = ["size", "height", "width"].some(k => +$(`bs-${k}`).value !== 0);
+  $("bs-apply").disabled = busy || !changed;
+  if (!model.body) return;
+  const b = info.body, feet = toPage((b.low[0] + b.high[0]) / 2, (b.low[1] + b.high[1]) / 2, b.low[2]);
+  const sc = new THREE.Vector3(s.size * s.width, s.size * s.height, s.size * s.width);
+  model.body.scale.copy(sc);
+  model.body.position.set(feet.x * (1 - sc.x), feet.y * (1 - sc.y), feet.z * (1 - sc.z));
+}
+for (const k of ["size", "height", "width"]) $(`bs-${k}`).oninput = drawBodySize;
+$("bs-reset").onclick = () => { for (const k of ["size", "height", "width"]) $(`bs-${k}`).value = 0; drawBodySize(); };
+$("bs-apply").onclick = async () => {
+  if (busy) return;
+  try {
+    const answer = await withProgress("Changing the body's size", async () =>
+      (await fetch("/resize", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(bodySize()) })).json());
+    if (!answer.ok) throw new Error(answer.error);
+    location.reload();
+  } catch (e) { say(e.message || String(e), true); }
+};
+
+// ---------------------------------------------------------------- the library: ready parts to pick instead of bringing a model
+let library = {};
+function drawLibrary() {
+  // each step shows the library parts of its own kind
+  for (const [id, kind] of [["body", "body"], ["part", isPart(tab) ? tab : null], ["clothes", "clothes"]]) {
+    const box = $("lib-" + id), items = (kind && library[kind]) || [];
+    const hidden = !items.length || (id === "part" && !!model.joined) || (id === "clothes" && !posed);
+    box.classList.toggle("hide", hidden);
+    if (hidden || box.dataset.kind === kind) continue;
+    box.dataset.kind = kind;
+    const grid = box.querySelector(".grid");
+    grid.innerHTML = "";
+    for (const item of items) {
+      const card = document.createElement("button");
+      card.className = "card";
+      card.title = "Use " + item.name;
+      const picture = document.createElement(item.picture ? "img" : "div");
+      if (item.picture) { picture.src = `/library/picture/${kind}/${item.id}`; picture.alt = ""; picture.loading = "lazy"; } else picture.className = "blank";
+      const label = document.createElement("span");
+      label.textContent = item.name;
+      card.append(picture, label);
+      card.onclick = () => pickLibrary(kind, item);
+      grid.append(card);
+    }
+  }
+}
+async function pickLibrary(kind, item) {
+  if (busy) return;
+  if (kind !== "body" && !model.body) { say("Load the body first, in the Body step.", true); return; }
+  if (kind === "body" && model.body && !confirm("Start over with this body? The parts, the skeleton and the clothes of the body you have now are removed.")) return;
+  $("notes").innerHTML = "";
+  try {
+    const data = await withProgress(`Getting ${item.name} from the library`, async () => {
+      const answer = await (await fetch("/library/use", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind, id: item.id }) })).json();
+      if (!answer.ok) throw new Error(answer.error);
+      return answer.info;
+    });
+    if (kind === "body") { location.reload(); return; }      // a new body: everything starts afresh
+    await loaded(kind, data);
+  } catch (e) { say(e.message || String(e), true); }
+}
+for (const [id, slot] of [["body", () => "body"], ["part", () => tab], ["clothes", () => "clothes"]]) {
+  const drop = $("drop-" + id), input = $("file-" + id);
+  drop.onclick = () => input.click();
+  input.onchange = () => { upload(slot(), input.files); input.value = ""; };
+  drop.ondragover = e => { e.preventDefault(); drop.classList.add("over"); };
+  drop.ondragleave = () => drop.classList.remove("over");
+  drop.ondrop = e => { e.preventDefault(); drop.classList.remove("over"); upload(slot(), e.dataTransfer.files); };
+}
+window.addEventListener("dragover", e => e.preventDefault());
+window.addEventListener("drop", e => e.preventDefault());
+
+// ---------------------------------------------------------------- the help card (top right of the view): a small picture and a few words for the step
+const HELP_BODY = '<path d="M80 30c-9 0-14 6-14 13v5c-12 2-20 8-22 20l-4 30h14l4-22v36h44V76l4 22h14l-4-30c-2-12-10-18-22-20v-5c0-7-5-13-14-13z" fill="#3a4150"/>';
+const HELP_MOUSE = "Middle mouse button: turn the view. Wheel: zoom.";
+const HELP = {
+  body: ["The body", "Drop the body file here. Everything else is joined onto it.",
+    HELP_BODY + '<path d="M130 20v34m-9-10 9 10 9-10" stroke="#3d8bfd" stroke-width="3" fill="none"/><rect x="112" y="60" width="36" height="6" rx="3" fill="#3d8bfd"/>'],
+  head: ["The head", "Load a head, drag it onto the neck with the arrows, then press Join.",
+    HELP_BODY.replace('M80 30c-9 0-14 6-14 13v5', 'M80 44c-3 0-5 0-6 0v4').replace('v-5c0-7-5-13-14-13z', 'v-4z') + '<circle cx="80" cy="22" r="13" fill="#e0a070"/><path d="M104 14v22m-6-7 6 7 6-7" stroke="#3d8bfd" stroke-width="3" fill="none"/>'],
+  hand_left: ["The left hand", "Load a hand, put it on the end of the arm, then press Join. Use the grid to match both hands.",
+    '<rect x="14" y="52" width="70" height="20" rx="10" fill="#3a4150"/><path d="M104 50h22c8 0 14 5 14 12s-6 12-14 12h-22z" fill="#e0a070"/><rect x="118" y="38" width="7" height="16" rx="3" fill="#e0a070"/><path d="M100 62H88m7-6-7 6 7 6" stroke="#3d8bfd" stroke-width="3" fill="none"/>'],
+  hand_right: ["The right hand", "The same for the other hand. Press Match the other hand to get the same size and place.",
+    '<rect x="76" y="52" width="70" height="20" rx="10" fill="#3a4150"/><path d="M56 50H34c-8 0-14 5-14 12s6 12 14 12h22z" fill="#e0a070"/><rect x="35" y="38" width="7" height="16" rx="3" fill="#e0a070"/><path d="M60 62h12m-7-6 7 6-7 6" stroke="#3d8bfd" stroke-width="3" fill="none"/>'],
+  colour: ["The skin colour", "Pick one of the skin colours found, or your own, then press Apply to all skin. Hair, eyes and clothes stay.",
+    '<circle cx="80" cy="40" r="20" fill="#e0a070"/><path d="M60 36c0-30 40-30 40 0-8-12-32-12-40 0z" fill="#5a3a2a"/><g stroke="#15171c" stroke-width="2"><circle cx="35" cy="95" r="12" fill="#f0c8a8"/><circle cx="65" cy="95" r="12" fill="#d99a70"/><circle cx="95" cy="95" r="12" fill="#a0653f"/><circle cx="125" cy="95" r="12" fill="#5c3822"/></g>'],
+  blink: ["The blink", "Drag the points, or click one and use its arrows: the blue line goes on the upper lid, the orange line on the lower lid.",
+    '<path d="M30 62c20-30 80-30 100 0-20 22-80 22-100 0z" fill="#f4f4f4"/><circle cx="80" cy="60" r="15" fill="#7a5a30"/><circle cx="80" cy="60" r="7" fill="#111"/><path d="M30 62c20-30 80-30 100 0" stroke="#4da3ff" stroke-width="4" fill="none"/><path d="M30 62c20 22 80 22 100 0" stroke="#ff9f43" stroke-width="4" fill="none"/><g fill="#4da3ff"><circle cx="53" cy="44" r="5"/><circle cx="80" cy="39" r="5"/><circle cx="107" cy="44" r="5"/></g><g fill="#ff9f43"><circle cx="53" cy="75" r="5"/><circle cx="80" cy="79" r="5"/><circle cx="107" cy="75" r="5"/></g><g fill="#ffd34d"><circle cx="30" cy="62" r="5"/><circle cx="130" cy="62" r="5"/></g><path d="M80 18v20m-6-7 6 7 6-7" stroke="#4da3ff" stroke-width="3" fill="none"/>'],
+  skeleton: ["The skeleton", "Press Find the skeleton. If a joint is in the wrong place, click it and move it.",
+    '<path d="M80 26v48M52 44h56M80 74l-16 34M80 74l16 34M52 44l-10 30M108 44l10 30" stroke="#3a4150" stroke-width="7" stroke-linecap="round" fill="none"/><g fill="#3d8bfd"><circle cx="80" cy="18" r="7"/><circle cx="80" cy="44" r="4"/><circle cx="52" cy="44" r="4"/><circle cx="108" cy="44" r="4"/><circle cx="42" cy="74" r="4"/><circle cx="118" cy="74" r="4"/><circle cx="80" cy="74" r="4"/><circle cx="64" cy="108" r="4"/><circle cx="96" cy="108" r="4"/></g>'],
+  pose: ["The pose", "Click a joint and turn it with the rings to bend the body.",
+    '<path d="M80 26v48M52 44h56M80 74l-16 34M80 74l16 34M52 44l-10 30M108 44l24-18" stroke="#3a4150" stroke-width="7" stroke-linecap="round" fill="none"/><circle cx="80" cy="18" r="7" fill="#3a4150"/><circle cx="108" cy="44" r="5" fill="#3d8bfd"/><path d="M126 50a20 20 0 0 0-6-24" stroke="#ffd34d" stroke-width="3" fill="none"/><path d="M116 30l4-5 5 5" stroke="#ffd34d" stroke-width="3" fill="none"/>'],
+  clothes: ["The clothes", "Load a piece of clothing and press Fit. Paint over a spot where skin shows through, then press Cover.",
+    HELP_BODY + '<path d="M62 50l-20 8-5 26h13l3-14v52h54V70l3 14h13l-5-26-20-8c-4 6-32 6-36 0z" fill="#3d8bfd" opacity=".85"/>'],
+  download: ["Download", "Take the finished character as FBX (Unreal, Unity, Blender) or GLB.",
+    '<path d="M80 22v48m-16-16 16 16 16-16" stroke="#39b980" stroke-width="6" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M40 82v18h80V82" stroke="#3a4150" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round"/>'],
+};
+let helpShown = localStorage.getItem("studio-help") !== "off";
+function drawHelp() {
+  const h = HELP[tab];
+  $("help").classList.toggle("hide", !helpShown || !h);
+  $("help-open").classList.toggle("hide", helpShown || !h);
+  if (!h) return;
+  $("help-pic").innerHTML = '<svg viewBox="0 0 160 124" xmlns="http://www.w3.org/2000/svg">' + h[2] + "</svg>";
+  $("help-title").textContent = h[0];
+  $("help-text").textContent = h[1] + " " + HELP_MOUSE;
+}
+$("help-x").onclick = () => { helpShown = false; localStorage.setItem("studio-help", "off"); drawHelp(); };
+$("help-open").onclick = () => { helpShown = true; localStorage.setItem("studio-help", "on"); drawHelp(); };
+
+// ---------------------------------------------------------------- the blink tab (eye outlines, then a blink made from them)
+let blink = null;                  // what the server holds: { eyes, found, made } (eyes in the model's own axes, Z up)
+let blinkEyes = null;              // the outlines being edited: { L, R } of { inner, outer, upper[3], lower[3] }, as page points
+let blinkHead = null;              // the head that plays the blink (loaded once it is made)
+let blinkEditing = true;           // the outline is shown and can be moved (else: the blink is played)
+let blinkDrag = null;              // the point being dragged: { dot, plane, offset }
+let blinkDots = [];                // the points that can be dragged: { mesh, side, which, i }
+let blinkPick = null;              // the point that has the arrows: { side, which, i, corner }
+let blinkPast = [];                // the lines before each move of a point, for Undo
+const blinkHold = new THREE.Object3D(); scene.add(blinkHold);       // what the arrows are fixed to: it stands on the picked point
+const blinkGizmo = new TransformControls(camera, renderer.domElement);
+blinkGizmo.setSize(0.75);
+scene.add(blinkGizmo.getHelper());
+const BLINK_POINTS = 5;            // on every line: the two corners (shared by both lines) and three between them
+const blinkGroup = new THREE.Group();
+blinkGroup.visible = false; scene.add(blinkGroup);
+const fromPage = v => [v.x, -v.z, v.y];
+const eyeOrder = e => [e.inner, ...e.upper, e.outer, ...e.lower.slice().reverse()];
+function blinkWide() {
+  return blinkEyes ? Math.max(blinkEyes.L.inner.distanceTo(blinkEyes.L.outer), blinkEyes.R.inner.distanceTo(blinkEyes.R.outer)) : 0.03;
+}
+function eyeEnds(e, side) {
+  // the eye's two corners are the ends of its lower line; the character's own left eye (at +x) has its inner corner at the smaller x
+  const a = e.bottom[0], b = e.bottom[e.bottom.length - 1];
+  const first = (a.x < b.x) === (side === "L");
+  e.inner = (first ? a : b).clone(); e.outer = (first ? b : a).clone();
+  return e;
+}
+function blinkTake(eyes) {
+  blinkPast = []; blinkPick = null;
+  // the server's eyes become the page's own: two lines each, "top" along the upper lid and "bottom" along the lower one
+  // Each line is kept as a few points, from the inner corner to the outer one; the page draws a smooth curve through them.
+  const few = pts => {
+    const line = pts.map(point), a = line[0].x, b = line[line.length - 1].x;
+    return Array.from({ length: BLINK_POINTS }, (_, i) => {
+      const x = a + (b - a) * i / (BLINK_POINTS - 1);
+      let k = 1;
+      while (k < line.length - 1 && (line[k].x - x) * (b - a) < 0) k++;
+      const p = line[k - 1], q = line[k], t = Math.abs(q.x - p.x) < 1e-9 ? 0 : THREE.MathUtils.clamp((x - p.x) / (q.x - p.x), 0, 1);
+      return p.clone().lerp(q, t);
+    });
+  };
+  const one = (e, side) => {
+    const out = { top: few(e.top || [e.inner, ...e.upper, e.outer]), bottom: few(e.bottom || [e.inner, ...e.lower, e.outer]) };
+    const last = BLINK_POINTS - 1;
+    if ((out.bottom[0].x < out.bottom[last].x) !== (side === "L")) { out.top.reverse(); out.bottom.reverse(); }
+    out.top[0] = out.bottom[0].clone(); out.top[last] = out.bottom[last].clone();
+    return eyeEnds(out, side);
+  };
+  blinkEyes = { L: one(eyes.L, "L"), R: one(eyes.R, "R") };
+  drawOutline();
+}
+const blinkCurve = points => new THREE.CatmullRomCurve3(points, false, "centripetal");
+const BLINK_COLOUR = { top: 0x4da3ff, bottom: 0xff9f43 };
+// the lines and points keep the same size on the screen, near or far
+const blinkPixel = () => 2 * camera.position.distanceTo(orbit.target) * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / renderer.domElement.clientHeight;
+let blinkDrawnAt = 0;
+orbit.addEventListener("change", () => {
+  if (blinkGroup.visible && Math.abs(blinkPixel() / blinkDrawnAt - 1) > 0.05) drawOutline();
+});
+function blinkTube(points, colour) {
+  const r = blinkPixel() * 1.3;
+  const mesh = new THREE.Mesh(new THREE.TubeGeometry(blinkCurve(points), 48, r, 6, false),
+    new THREE.MeshBasicMaterial({ color: colour, depthTest: false, transparent: true }));
+  mesh.renderOrder = 20;
+  return mesh;
+}
+// what the lines would do, shown while they are drawn: the skin that will move lies over each blue line, green when it has
+// room, yellow when it is tight, red where a line is on the wrong spot (on the eyebrow, or across the eye itself)
+const BLINK_LEVEL = [0x36c98f, 0xffc53d, 0xff4d4f];
+function blinkCheck(side) {
+  const eye = blinkEyes[side], guide = (blink && blink.guides && blink.guides[side]) || {};
+  const sorted = pts => pts.slice().sort((a, b) => a.x - b.x);
+  const top = sorted(blinkCurve(eye.top).getPoints(48)), bottom = sorted(blinkCurve(eye.bottom).getPoints(48));
+  const line = k => (guide[k] && guide[k].length > 1 ? sorted(guide[k].map(point)) : null);
+  const brow = line("brow"), high = line("high"), low = line("low");
+  const at = (pts, x) => {
+    let k = 1;
+    while (k < pts.length - 1 && pts[k].x < x) k++;
+    const p = pts[k - 1], q = pts[k];
+    return p.clone().lerp(q, THREE.MathUtils.clamp((x - p.x) / Math.max(q.x - p.x, 1e-9), 0, 1));
+  };
+  const a = top[0].x, b = top[top.length - 1].x, wide = Math.max(b - a, 1e-6), spots = [];
+  for (let i = 0; i <= 24; i++) {
+    const x = a + wide * i / 24, t = at(top, x), m = at(bottom, x), w = brow ? at(brow, x) : null;
+    const inside = i > 2 && i < 22, seen = l => l && x >= l[0].x && x <= l[l.length - 1].x;
+    const drop = (t.y - m.y) / wide, room = w ? (w.y - t.y) / wide - 0.03 : 0.3;
+    const spot = { t, m, w, x, room, level: 0, why: "", line: "top", eye: null };
+    if (inside && drop < 0.02) Object.assign(spot, { level: 2, why: "cross" });
+    else if (room < 0.03) Object.assign(spot, { level: 2, why: "brow" });
+    else if (inside && seen(high) && (at(high, x).y - t.y) / wide > 0.04) Object.assign(spot, { level: 2, why: "over", eye: at(high, x) });
+    else if (inside && seen(low) && (m.y - at(low, x).y) / wide > 0.04) Object.assign(spot, { level: 2, why: "under", line: "bottom", eye: at(low, x) });
+    else if (room < 0.07 || (room + drop) / room > 7) Object.assign(spot, { level: 1, why: "tight" });
+    spots.push(spot);
+  }
+  const count = why => spots.filter(s => s.why === why).length;
+  const why = ["brow", "cross", "over", "under"].sort((p, q) => count(q) - count(p))[0];
+  const level = Math.max(...spots.map(s => s.level));
+  return { spots, level, why: level === 2 ? why : level === 1 ? "tight" : "", brow };
+}
+const BLINK_WORDS = {
+  brow: "the blue line is on the eyebrow. The blink would touch it. Move the red points down.",
+  cross: "the two lines touch or cross. The blue line must be above the orange one.",
+  over: "the blue line runs across the eye. The red part above it would not close. Move the red points up to the lid.",
+  under: "the orange line runs across the eye. Move the red points down to the lower lid.",
+  tight: "close to the eyebrow. It will work, but the skin stretches a lot. Lower the yellow points if you can.",
+};
+function drawCheck(checks) {
+  const name = { R: "Right eye", L: "Left eye" };
+  $("bl-check").innerHTML = ["R", "L"].map(k => {
+    const c = checks[k];
+    return `<div class="${["good", "tight", "bad"][c.level]}"><b>${["✓", "!", "✕"][c.level]} ${name[k]}:</b> ${c.level ? BLINK_WORDS[c.why] : c.brow ? "good. The eyebrow stays still." : "the lines look fine. No eyebrow was found on this face, so keep the blue line close to the lid."}</div>`;
+  }).join("");
+}
+function blinkZone(check) {
+  // the skin that moves, as a band over the blue line; where a line runs across the eye, the part of the eye left out
+  const at = [], colour = [], faces = [], c = new THREE.Color();
+  check.spots.forEach((s, i) => {
+    const wide = check.spots[24].x - check.spots[0].x, up = s.eye ? s.eye.y : s.t.y + Math.min(Math.max(s.room, 0.03), 0.28) * wide;
+    const from = s.line === "bottom" ? s.m : s.t, share = s.w ? THREE.MathUtils.clamp((up - s.t.y) / Math.max(s.w.y - s.t.y, 1e-6), 0, 1) : 0;
+    at.push(from.x, from.y, from.z, s.x, up, s.w && !s.eye ? s.t.z + (s.w.z - s.t.z) * share : from.z);
+    c.setHex(BLINK_LEVEL[s.level]);
+    colour.push(c.r, c.g, c.b, c.r, c.g, c.b);
+    if (i) { const k = 2 * i; faces.push(k - 2, k, k - 1, k - 1, k, k + 1); }
+  });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(at, 3));
+  g.setAttribute("color", new THREE.Float32BufferAttribute(colour, 3));
+  g.setIndex(faces);
+  const mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.42, side: THREE.DoubleSide, depthTest: false, depthWrite: false }));
+  mesh.renderOrder = 18;
+  return mesh;
+}
+function drawOutline() {
+  for (const o of [...blinkGroup.children]) { blinkGroup.remove(o); if (o.geometry) o.geometry.dispose(); }
+  blinkDots = [];
+  if (!blinkEyes) return;
+  blinkDrawnAt = blinkPixel();
+  const last = BLINK_POINTS - 1;
+  const checks = { L: blinkCheck("L"), R: blinkCheck("R") };
+  drawCheck(checks);
+  for (const side of ["L", "R"]) {
+    blinkGroup.add(blinkZone(checks[side]));
+    if (checks[side].brow) {                        // the eyebrow's edge: a thin pink line the skin must stay under
+      const edge = new THREE.Line(new THREE.BufferGeometry().setFromPoints(checks[side].brow), new THREE.LineBasicMaterial({ color: 0xff7ad9, depthTest: false, transparent: true }));
+      edge.renderOrder = 19; blinkGroup.add(edge);
+    }
+  }
+  for (const side of ["L", "R"]) for (const which of ["bottom", "top"]) {
+    const line = blinkEyes[side][which];
+    blinkGroup.add(blinkTube(line, BLINK_COLOUR[which]));
+    line.forEach((p, i) => {
+      const corner = i === 0 || i === last;
+      if (corner && which === "top") return;          // a corner is one point for both lines
+      const held = blinkPick && blinkPick.side === side && blinkPick.which === which && blinkPick.i === i;
+      const near = checks[side].spots.filter(s => s.line === which && s.level && Math.abs(s.x - p.x) < 0.14 * Math.abs(line[last].x - line[0].x));
+      const wrong = corner ? 0 : Math.max(0, ...near.map(s => s.level));           // a point on a wrong spot is red (or yellow)
+      const mesh = new THREE.Mesh(new THREE.SphereGeometry(blinkDrawnAt * (held || wrong === 2 ? 7 : 5), 16, 12),
+        new THREE.MeshBasicMaterial({ color: wrong ? BLINK_LEVEL[wrong] : held ? 0xffffff : corner ? 0xffd34d : BLINK_COLOUR[which], depthTest: false, transparent: true }));
+      mesh.renderOrder = 21; mesh.position.copy(p); blinkGroup.add(mesh);
+      blinkDots.push({ mesh, side, which, i, corner });
+    });
+  }
+}
+function blinkLook(side) {
+  // the view goes straight in front of both eyes, or of one ("L" / "R"), as close as they fit
+  if (!blinkEyes) return;
+  const points = (side ? [side] : ["L", "R"]).flatMap(k => [...blinkEyes[k].top, ...blinkEyes[k].bottom]);
+  const box = new THREE.Box3().setFromPoints(points), size = box.getSize(new THREE.Vector3());
+  // the help card lies over the right side of the view: the eyes go beside it
+  const view = renderer.domElement, card = helpShown ? $("help").offsetWidth + 14 : 0;
+  const tall = Math.max(size.y * 2, size.x * 1.3 * view.clientHeight / Math.max(view.clientWidth - card, 200));
+  const at = box.getCenter(new THREE.Vector3());
+  at.x += card / 2 * tall / view.clientHeight;
+  lookAt(at, tall / 2 / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) + size.z / 2, 0);
+  drawOutline();
+}
+$("bl-look").onclick = () => blinkLook();
+$("bl-look-l").onclick = () => blinkLook("L");
+$("bl-look-r").onclick = () => blinkLook("R");
+function blinkValue(v) {
+  if (blinkHead) blinkHead.traverse(o => {
+    if (!o.morphTargetDictionary) return;
+    for (const name of ["EyeBlink_L", "EyeBlink_R"]) if (name in o.morphTargetDictionary) o.morphTargetInfluences[o.morphTargetDictionary[name]] = v;
+  });
+}
+function drawBlinkTab() {
+  const on = tab === "blink", made = !!(blink && blink.made), playing = on && made && !blinkEditing && !!blinkHead;
+  blinkGroup.visible = on && !playing && !!blinkEyes;
+  blinkArrows();
+  if (blinkHead) blinkHead.visible = playing;
+  if (playing && model.body) model.body.visible = false;
+  if (!on) return;
+  $("bl-edit-box").classList.toggle("hide", playing || !blinkEyes);
+  $("bl-look-box").classList.toggle("hide", !blinkEyes);
+  $("bl-play-box").classList.toggle("hide", !playing);
+  const past = blinkGroup.visible && blinkPast.length, left = past || undoLeft.blink || 0;
+  $("bl-undo").disabled = busy || !(left > 0);
+  $("bl-undo").textContent = (past ? "Undo the last move" : "Undo") + (left > 1 ? ` (${left} left)` : "");
+  $("bl-make").textContent = made ? "Make the blink again" : "Make the blink";
+  const note = $("blink-note");
+  note.textContent = !model.body ? "Load the body first, in the Body step."
+    : model.joined ? "Keep the join first."
+    : !blinkEyes ? "Looking for the eyes…"
+    : playing ? "✓ The character blinks."
+    : blink && blink.found === false ? "The eyes were not found on this face. Drag the points of the two lines onto each eye."
+    : "";
+  note.classList.toggle("good", playing);
+  note.classList.toggle("hide", !note.textContent);
+}
+async function blinkJob(label, body) {
+  const answer = await withProgress(label, async () =>
+    (await fetch("/blink", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })).json());
+  if (!answer.ok) throw new Error(answer.error);
+  blink = answer.blink && answer.blink.eyes ? answer.blink : null;
+  undoLeft.blink = answer.undo || 0;
+  return answer;
+}
+async function blinkShow() {
+  // what the server holds is shown: the outline, and the blinking head when a blink is made
+  if (blinkHead) { scene.remove(blinkHead); dispose(blinkHead); blinkHead = null; }
+  if (blink) blinkTake(blink.eyes); else { blinkEyes = null; }
+  blinkEditing = !(blink && blink.made);
+  if (blink && blink.made) {
+    try {
+      blinkHead = await withProgress("Showing the blink", () => loadGlb(modelUrl("/files/blink.glb")));
+      scene.add(blinkHead);
+      $("bl-close").value = 0;
+    } catch (e) { blinkEditing = true; }
+  }
+  show(false);
+}
+async function openBlink() {
+  if (!model.body || model.joined) return;
+  try {
+    const state = await (await fetch("/state")).json();
+    blink = state.blink && state.blink.eyes ? state.blink : null;
+    undoLeft.blink = (state.undo && state.undo.blink) || 0;
+    if (!blink) await blinkJob("Looking for the eyes", { find: true });
+    if (blink && blink.made && blink.stale && blink.eyes.L.top && blink.eyes.R.top) {    // the skin colour was changed after the blink was made
+      if (blinkHead) { scene.remove(blinkHead); dispose(blinkHead); blinkHead = null; }      // it still has the old colour
+      await blinkJob("Making the blink in the new skin colour", { eyes: blink.eyes });
+    }
+    await blinkShow();
+    if (blinkEditing) await blinkGuides();
+    blinkLook();
+  } catch (e) { say(e.message || String(e), true); }
+}
+async function blinkGuides() {
+  // a project whose eyes were found before the studio looked for eyebrows: look once
+  if (!blink || blink.guides) return;
+  try { await blinkJob("Looking for the eyebrows", { guides: true }); } catch (e) { return; }       // (the lines work without them)
+  drawOutline();
+}
+$("bl-find").onclick = async () => {
+  if (busy) return;
+  try { await blinkJob("Looking for the eyes", { find: true }); await blinkShow(); blinkLook(); }
+  catch (e) { say(e.message || String(e), true); }
+};
+$("bl-make").onclick = async () => {
+  if (busy || !blinkEyes) return;
+  const one = e => ({ top: blinkCurve(e.top).getPoints(32).map(fromPage), bottom: blinkCurve(e.bottom).getPoints(32).map(fromPage) });
+  try {
+    await blinkJob("Making the blink", { eyes: { L: one(blinkEyes.L), R: one(blinkEyes.R) } });
+    await blinkShow();
+    say("The blink is made. Try it with the slider or the Blink button.");
+    blinkOnce();
+  } catch (e) { say(e.message || String(e), true); drawBlinkTab(); }
+};
+$("bl-undo").onclick = async () => {
+  if (busy) return;
+  if (blinkGroup.visible && blinkPast.length) { blinkEyes = blinkPast.pop(); drawOutline(); drawBlinkTab(); return; }
+  try { await blinkJob("Taking the last step back", { undo: true }); await blinkShow(); say("The last step is taken back."); }
+  catch (e) { say(e.message || String(e), true); }
+};
+$("bl-remove").onclick = async () => {
+  if (busy) return;
+  try { await blinkJob("Taking the blink off", { remove: true }); await blinkShow(); say("The blink is off. The lines are kept: press Make the blink to bring it back."); }
+  catch (e) { say(e.message || String(e), true); }
+};
+$("bl-change").onclick = async () => { if (busy) return; blinkEditing = true; blinkValue(0); show(false); await blinkGuides(); show(false); };
+function blinkMirror(from, to) {
+  // one eye's two lines become the other's, mirrored at the middle between the two inner corners
+  if (!blinkEyes) return;
+  const mid = (blinkEyes.L.inner.x + blinkEyes.R.inner.x) / 2;
+  const turn = v => new THREE.Vector3(2 * mid - v.x, v.y, v.z);
+  const e = blinkEyes[from];
+  blinkRemember();
+  blinkEyes[to] = eyeEnds({ top: e.top.map(turn), bottom: e.bottom.map(turn) }, to);
+  drawOutline();
+}
+$("bl-mirror-l").onclick = () => blinkMirror("L", "R");
+$("bl-mirror-r").onclick = () => blinkMirror("R", "L");
+$("bl-close").oninput = () => blinkValue($("bl-close").value / 100);
+let blinkStart = 0;
+function blinkOnce() { blinkStart = performance.now(); }
+$("bl-blink").onclick = blinkOnce;
+setInterval(() => { if (tab === "blink" && $("bl-loop").checked && blinkHead && blinkHead.visible) blinkOnce(); }, 2600);
+(function blinkTick() {
+  requestAnimationFrame(blinkTick);
+  if (!blinkStart || !blinkHead) return;
+  const t = (performance.now() - blinkStart) / 260;      // down in a third of the time, up in the rest
+  if (t >= 1) { blinkStart = 0; blinkValue($("bl-close").value / 100); return; }
+  const v = t < 0.35 ? t / 0.35 : 1 - (t - 0.35) / 0.65;
+  blinkValue(Math.max($("bl-close").value / 100, v * v * (3 - 2 * v)));
+})();
+// moving a point of a line: dragged with the left button it follows the mouse, in the plane that faces the viewer, so it
+// can go any way from any side; a point that was clicked also gets three arrows (sideways, up and down, forward and back).
+// A press anywhere else turns the view.
+function blinkRemember() {
+  const one = e => ({ top: e.top.map(p => p.clone()), bottom: e.bottom.map(p => p.clone()), inner: e.inner.clone(), outer: e.outer.clone() });
+  blinkPast.push({ L: one(blinkEyes.L), R: one(blinkEyes.R) });
+  if (blinkPast.length > 50) blinkPast.shift();
+}
+const blinkAt = d => blinkEyes[d.side][d.which][d.i];
+function blinkArrows() {
+  // the arrows stand on the picked point while the lines are shown
+  const on = blinkGroup.visible && blinkPick && !busy;
+  if (on) {
+    if (!blinkGizmo.dragging) blinkHold.position.copy(blinkAt(blinkPick));
+    if (blinkGizmo.object !== blinkHold) blinkGizmo.attach(blinkHold);
+  } else if (blinkGizmo.object) blinkGizmo.detach();
+}
+function blinkMove(d, to) {
+  // a point never passes its neighbours: the line always runs from the inner corner to the outer one
+  const eye = blinkEyes[d.side], i = d.i, at = to.clone();
+  const gap = blinkWide() * 0.03, way = d.side === "L" ? 1 : -1;
+  const lines = d.corner ? [eye.top, eye.bottom] : [eye[d.which]];
+  for (const l of lines) {
+    if (i > 0 && (at.x - l[i - 1].x) * way < gap) at.x = l[i - 1].x + way * gap;
+    if (i < l.length - 1 && (l[i + 1].x - at.x) * way < gap) at.x = l[i + 1].x - way * gap;
+  }
+  for (const l of lines) l[i].copy(at);
+  eyeEnds(eye, d.side);
+  drawOutline();
+  return at;
+}
+blinkGizmo.addEventListener("dragging-changed", e => {
+  orbit.enabled = !e.value;
+  if (e.value) blinkRemember(); else { blinkArrows(); drawBlinkTab(); }
+});
+blinkGizmo.addEventListener("objectChange", () => {
+  if (blinkPick && blinkGizmo.dragging) blinkHold.position.copy(blinkMove(blinkPick, blinkHold.position));
+});
+$("bl-rest").onclick = () => {
+  // every point goes forward or back until it lies on the face, as seen from the front (the surface nearest to where it was)
+  if (busy || !blinkEyes || !model.body) return;
+  const wide = blinkWide(), dots = blinkDots.map(d => ({ d, p: blinkAt(d).clone(), z: null }));
+  const box = new THREE.Box3().setFromPoints(dots.map(o => o.p)).expandByScalar(0.02 * wide);
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+  model.body.updateWorldMatrix(true, true);
+  model.body.traverse(o => {
+    if (!o.isMesh) return;
+    const at = o.geometry.attributes.position, ix = o.geometry.index, n = ix ? ix.count : at.count, id = k => (ix ? ix.getX(k) : k);
+    for (let k = 0; k < n; k += 3) {
+      a.fromBufferAttribute(at, id(k)).applyMatrix4(o.matrixWorld);
+      if (a.y < box.min.y - wide || a.y > box.max.y + wide) continue;         // far from the eyes
+      b.fromBufferAttribute(at, id(k + 1)).applyMatrix4(o.matrixWorld);
+      c.fromBufferAttribute(at, id(k + 2)).applyMatrix4(o.matrixWorld);
+      if (Math.max(a.y, b.y, c.y) < box.min.y || Math.min(a.y, b.y, c.y) > box.max.y) continue;
+      const area = (b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y);
+      if (area <= 0) continue;                                                // looks away from the front
+      for (const o2 of dots) {
+        const { p } = o2;
+        const u = ((b.x - p.x) * (c.y - p.y) - (c.x - p.x) * (b.y - p.y)) / area, w = ((c.x - p.x) * (a.y - p.y) - (a.x - p.x) * (c.y - p.y)) / area;
+        if (u < 0 || w < 0 || u + w > 1) continue;
+        const z = u * a.z + w * b.z + (1 - u - w) * c.z;
+        if (Math.abs(z - p.z) < wide && (o2.z === null || Math.abs(z - p.z) < Math.abs(o2.z - p.z))) o2.z = z;
+      }
+    }
+  });
+  blinkRemember();
+  const missed = dots.filter(o => o.z === null).length;
+  for (const { d, p, z } of dots) if (z !== null) { p.z = z; blinkMove(d, p); }
+  blinkArrows(); drawBlinkTab();
+  say(missed ? `${missed} ${missed === 1 ? "point has" : "points have"} no face behind ${missed === 1 ? "it" : "them"}. Move ${missed === 1 ? "it" : "them"} nearer the eye first.` : "Every point lies on the face now.", !!missed);
+};
+function blinkDotAt(e, within = 18) {
+  const box = renderer.domElement.getBoundingClientRect();
+  let best = null, far = within;
+  for (const d of blinkDots) {
+    const q = d.mesh.position.clone().project(camera);
+    const away = Math.hypot((q.x + 1) / 2 * box.width + box.left - e.clientX, (1 - q.y) / 2 * box.height + box.top - e.clientY);
+    if (away < far) { best = d; far = away; }
+  }
+  return best;
+}
+function blinkRay(e) {
+  const box = renderer.domElement.getBoundingClientRect();
+  ray.setFromCamera(new THREE.Vector2((e.clientX - box.left) / box.width * 2 - 1, 1 - (e.clientY - box.top) / box.height * 2), camera);
+  return ray.ray;
+}
+renderer.domElement.addEventListener("pointerdown", e => {
+  if (tab !== "blink" || !blinkGroup.visible || busy || e.button !== 0) return;
+  // an arrow under the mouse wins, unless the press is right on a point
+  const dot = blinkDotAt(e, blinkGizmo.object && blinkGizmo.axis && blinkGizmo.axis !== "XYZ" ? 8 : 18);
+  if (!dot) return;
+  e.stopImmediatePropagation();
+  blinkPick = { side: dot.side, which: dot.which, i: dot.i, corner: dot.corner };
+  const from = dot.mesh.position.clone();
+  const plane = new THREE.Plane().setFromNormalAndCoplanarPoint(camera.getWorldDirection(new THREE.Vector3()), from);
+  const hit = blinkRay(e).intersectPlane(plane, new THREE.Vector3()) || from;
+  blinkDrag = { side: dot.side, which: dot.which, i: dot.i, corner: dot.corner, plane, offset: from.sub(hit) };
+  blinkRemember();
+  blinkDrag.before = JSON.stringify(from);
+  orbit.enabled = false;
+  renderer.domElement.setPointerCapture(e.pointerId);
+  drawOutline(); blinkArrows();
+}, true);
+renderer.domElement.addEventListener("pointermove", e => {
+  if (!blinkDrag) {
+    if (tab === "blink" && blinkGroup.visible && !busy) renderer.domElement.style.cursor = blinkDotAt(e) ? "grab" : "";
+    return;
+  }
+  const hit = blinkRay(e).intersectPlane(blinkDrag.plane, new THREE.Vector3());
+  if (!hit) return;
+  blinkMove(blinkDrag, hit.add(blinkDrag.offset));
+  blinkArrows();
+});
+for (const name of ["pointerup", "pointercancel"]) renderer.domElement.addEventListener(name, () => {
+  if (!blinkDrag) return;
+  if (JSON.stringify(blinkAt(blinkDrag)) === blinkDrag.before) blinkPast.pop();       // only clicked, not moved
+  blinkDrag = null; orbit.enabled = true;
+  drawOutline(); drawBlinkTab();
+});
+
+// ---------------------------------------------------------------- the colour tab (one skin colour for everything)
+let skins = null;                  // the skin colours found on the body as it is now (null: not looked yet)
+let target = null;                 // the colour picked: [r, g, b], 0..1
+const hex = c => "#" + c.map(v => Math.round(Math.min(Math.max(v, 0), 1) * 255).toString(16).padStart(2, "0")).join("");
+function drawColour() {
+  const box = $("swatches");
+  box.innerHTML = "";
+  for (const s of skins || []) {
+    const b = document.createElement("button");
+    b.className = "swatch" + (target && hex(target) === hex(s.rgb) ? " on" : "");
+    b.style.background = hex(s.rgb);
+    b.title = `${Math.round(s.share * 100)}% of the character`;
+    b.onclick = () => { target = s.rgb; $("pick").value = hex(s.rgb); drawColour(); };
+    box.appendChild(b);
+  }
+  $("colour-note").textContent = skins === null ? "Looking for the skin colours…"
+    : skins.length ? "The skin colours on the character now, biggest part first. Click the one every part should have, or choose your own colour."
+    : "No skin was found on this character.";
+  $("chosen").style.background = target ? hex(target) : "transparent";
+  $("apply-colour").disabled = busy || !target;
+  $("undo-colour").classList.toggle("hide", !canUndoColour);
+  $("undo-colour").disabled = busy;
+}
+let canUndoColour = false;
+async function lookColours() {
+  if (!model.body || busy) return;
+  skins = null; drawColour();
+  try {
+    const answer = await withProgress("Looking for the skin colours", async () =>
+      (await fetch("/colour", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" })).json());
+    if (!answer.ok) throw new Error(answer.error);
+    skins = answer.result.skins.slice().sort((a, b) => b.share - a.share);
+    canUndoColour = !!answer.undo;
+    if (!target && skins.length) { target = skins[0].rgb; $("pick").value = hex(target); }
+    say("Pick the skin colour for the whole character, then press Apply.");
+  } catch (e) { skins = []; say(e.message || String(e), true); }
+  drawColour();
+}
+$("pick").oninput = () => {
+  const v = $("pick").value;
+  target = [1, 3, 5].map(i => parseInt(v.slice(i, i + 2), 16) / 255);
+  drawColour();
+};
+async function colourJob(label, body, doneText) {
+  if (busy || !model.body) return;
+  try {
+    const answer = await withProgress(label, async () =>
+      (await fetch("/colour", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })).json());
+    if (!answer.ok) throw new Error(answer.error);
+    canUndoColour = !!answer.undo;
+    say("Showing the character…");
+    await showSlot("body", info.body, true);
+    refresh(false);
+    say(doneText);
+    skins = null;
+    await lookColours();
+    say(doneText);
+  } catch (e) { say(e.message || String(e), true); drawColour(); }
+}
+$("apply-colour").onclick = () => target && colourJob("Changing the skin colour", { target }, "Skin colour changed on the whole character. Pick another colour to try again, or undo." + (bones ? " The pose and clothes must be built again in their steps." : ""));
+$("undo-colour").onclick = () => colourJob("Bringing the colours back", { undo: true }, "The colours are back as they were before the last change.");
+
+// ---------------------------------------------------------------- the skeleton tab (joints found by themselves, moved by hand)
+let bones = null;                  // [{ name, parent (index or -1), head: Vector3 (page space), dot: Mesh }]; null: no skeleton
+let picked = -1;                   // the joint being moved
+const skeletonGroup = new THREE.Group();
+skeletonGroup.visible = false;
+scene.add(skeletonGroup);
+const boneLines = new THREE.LineSegments(new THREE.BufferGeometry(),
+  new THREE.LineBasicMaterial({ color: 0xffffff, depthTest: false, transparent: true, opacity: 0.9 }));
+boneLines.renderOrder = 10; boneLines.frustumCulled = false;
+skeletonGroup.add(boneLines);
+const dotShape = new THREE.SphereGeometry(1, 14, 10);
+const handle = new THREE.Object3D();           // what the move arrows hold; the picked joint follows it
+scene.add(handle);
+const FINGERS = ["thumb", "index", "middle", "ring", "pinky"];
+const JOINT_WORDS = { pelvis: "hips", neck_01: "neck (lower)", neck_02: "neck (upper)", head: "head", clavicle: "collar bone", upperarm: "shoulder",
+  lowerarm: "elbow", hand: "wrist", thigh: "hip", calf: "knee", foot: "ankle", ball: "toes" };
+function jointWords(name) {
+  // "lowerarm_l" -> "left elbow", "index_02_r" -> "right index finger, joint 2"
+  const side = name.endsWith("_l") ? "left " : name.endsWith("_r") ? "right " : "";
+  const base = side ? name.slice(0, -2) : name;
+  const finger = FINGERS.find(f => base.startsWith(f));
+  if (finger) return `${side}${finger === "thumb" ? "thumb" : finger + " finger"}, ` + (base.includes("metacarpal") ? "in the palm" : "joint " + (+base.slice(-2) || 1));
+  if (base.startsWith("spine_")) return "spine " + (+base.slice(-2));
+  return side + (JOINT_WORDS[base] || base.replace(/_/g, " "));
+}
+const dotColour = name => (name.endsWith("_l") ? 0x4da3ff : name.endsWith("_r") ? 0xff6b5e : 0xffd34d);
+function clearSkeleton() {
+  for (const b of bones || []) { skeletonGroup.remove(b.dot); b.dot.material.dispose(); }
+  bones = null; picked = -1;
+  clearPosed();
+  clearCloth();
+  if (gizmo.object === handle) gizmo.detach();
+  skeletonGroup.visible = false;
+}
+function drawBones() {
+  const at = [];
+  for (const b of bones) {
+    b.dot.position.copy(b.head);
+    if (b.parent >= 0) at.push(...bones[b.parent].head.toArray(), ...b.head.toArray());
+  }
+  boneLines.geometry.setAttribute("position", new THREE.Float32BufferAttribute(at, 3));
+}
+function setSkeleton(data) {
+  clearSkeleton();
+  const tall = info.body ? info.body.high[2] - info.body.low[2] : 1.8;
+  const index = {};
+  data.bones.forEach((b, i) => { index[b.name] = i; });
+  bones = data.bones.map(b => {
+    const small = FINGERS.some(f => b.name.startsWith(f));
+    const dot = new THREE.Mesh(dotShape, new THREE.MeshBasicMaterial({ color: dotColour(b.name), depthTest: false, transparent: true }));
+    dot.scale.setScalar(tall * (small ? 0.0032 : 0.007));
+    dot.renderOrder = 11;
+    skeletonGroup.add(dot);
+    return { name: b.name, parent: b.parent in index ? index[b.parent] : -1, head: point(b.head), dot };
+  });
+  drawBones();
+}
+function pickJoint(i) {
+  if (picked >= 0 && bones[picked]) bones[picked].dot.material.color.set(dotColour(bones[picked].name));
+  picked = i;
+  if (i < 0) { gizmo.detach(); $("joint-name").textContent = "Click a joint (a dot) to move it."; return; }
+  bones[i].dot.material.color.set(0x35ff6b);
+  handle.position.copy(bones[i].head);
+  gizmo.setMode("translate");
+  gizmo.attach(handle);
+  $("joint-name").textContent = `Moving: ${jointWords(bones[i].name)}. Drag the arrows.`;
+}
+function below(i) {
+  // a joint and every joint that hangs from it (parents come first in the list)
+  const set = new Set([i]);
+  bones.forEach((b, k) => { if (set.has(b.parent)) set.add(k); });
+  return [...set];
+}
+gizmo.addEventListener("objectChange", () => {
+  if (gizmo.object !== handle || picked < 0) return;
+  const step = handle.position.clone().sub(bones[picked].head);
+  const follow = $("bones-follow").checked;
+  for (const k of follow ? below(picked) : [picked]) bones[k].head.add(step);
+  // the same joint on the other side, mirrored left to right
+  const name = bones[picked].name;
+  const other = $("bones-mirror").checked && /_[lr]$/.test(name) ? bones.findIndex(b => b.name === name.slice(0, -1) + (name.endsWith("l") ? "r" : "l")) : -1;
+  if (other >= 0) {
+    const flipped = new THREE.Vector3(-step.x, step.y, step.z);
+    for (const k of follow ? below(other) : [other]) bones[k].head.add(flipped);
+  }
+  drawBones();
+});
+gizmo.addEventListener("dragging-changed", async e => {
+  // a move is kept as soon as the joint is let go
+  if (e.value || gizmo.object !== handle || !bones) return;
+  try {
+    const joints = bones.map(b => ({ name: b.name, head: [b.head.x, -b.head.z, b.head.y] }));       // page (x, y, z) -> Blender (x, -z, y)
+    const answer = await (await fetch("/skeleton", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ save: joints }) })).json();
+    if (!answer.ok) throw new Error(answer.error);
+    poseOld = true;                 // the bendable model is built again from the moved joints
+    say("Joint moved and saved.");
+  } catch (err) { say(err.message || String(err), true); }
+});
+// a click on a joint picks it: the nearest dot to the pointer on the screen
+let downAt = null;
+renderer.domElement.addEventListener("pointerdown", e => { downAt = tab === "skeleton" && e.button === 0 ? [e.clientX, e.clientY] : null; });
+renderer.domElement.addEventListener("pointerup", e => {
+  if (!downAt || !bones || tab !== "skeleton" || busy || gizmo.dragging) return;
+  if (Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 4) return;       // a drag turned the view
+  const box = renderer.domElement.getBoundingClientRect();
+  let best = -1, bestFar = 14;
+  bones.forEach((b, i) => {
+    const p = b.head.clone().project(camera);
+    if (p.z > 1) return;
+    const far = Math.hypot((p.x + 1) / 2 * box.width + box.left - e.clientX, (1 - p.y) / 2 * box.height + box.top - e.clientY);
+    if (far < bestFar) { best = i; bestFar = far; }
+  });
+  if (best >= 0) pickJoint(best);
+});
+function drawSkeletonTab() {
+  const on = tab === "skeleton";
+  skeletonGroup.visible = on && !!bones;
+  if (!on && gizmo.object === handle) gizmo.detach();
+  if (!on) return;
+  $("find-bones").textContent = bones ? "Find the skeleton again (automatic)" : "Find the skeleton";
+  $("find-bones").disabled = busy || !model.body;
+  $("bones-tools").classList.toggle("hide", !bones);
+  $("bones-note").textContent = !model.body ? "Load the body first, in the Body step."
+    : bones ? `${bones.length} joints, ${bones.filter(b => FINGERS.some(f => b.name.startsWith(f))).length} of them in the fingers. Blue is the body's left side, red its right.`
+    : "Join the parts first, then press the button: the joints are found by themselves.";
+}
+async function loadSkeleton() {
+  const data = await (await fetch(`/files/skeleton.json?t=${Date.now()}`)).json();
+  setSkeleton(data);
+  pickJoint(-1);
+  drawSkeletonTab();
+}
+$("find-bones").onclick = async () => {
+  if (busy || !model.body) return;
+  if (bones && !confirm("Find the skeleton again? The joints you moved by hand go back to the automatic places.")) return;
+  try {
+    const answer = await withProgress("Finding the skeleton", async () =>
+      (await fetch("/skeleton", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" })).json());
+    if (!answer.ok) throw new Error(answer.error);
+    await loadSkeleton();
+    say("Skeleton found. Turn the view and check the joints; click a dot to move one that is not in the right place.");
+  } catch (e) { say(e.message || String(e), true); drawSkeletonTab(); }
+};
+
+// ---------------------------------------------------------------- the pose tab (the body bends: click a joint, turn it)
+let posed = null;                  // { scene, bones: [{ name, bone, parent, dot }] }; null: not built or not loaded
+let poseOld = false;               // the bendable model on the server is older than the skeleton: build it again
+let posePick = -1;
+const poseGroup = new THREE.Group();
+poseGroup.visible = false;
+scene.add(poseGroup);
+const poseLines = new THREE.LineSegments(new THREE.BufferGeometry(),
+  new THREE.LineBasicMaterial({ color: 0xffffff, depthTest: false, transparent: true, opacity: 0.9 }));
+poseLines.renderOrder = 10; poseLines.frustumCulled = false;
+poseGroup.add(poseLines);
+function clearPosed() {
+  if (gizmo.object && gizmo.object.isBone) { gizmo.detach(); gizmo.setSpace("world"); mode("translate"); }
+  if (posed) {
+    for (const b of posed.bones) { poseGroup.remove(b.dot); b.dot.material.dispose(); }
+    scene.remove(posed.scene); dispose(posed.scene);
+  }
+  posed = null; posePick = -1;
+  poseGroup.visible = false;
+}
+function drawPose() {
+  // the dots and lines follow the bones
+  if (!posed) return;
+  posed.scene.updateMatrixWorld(true);
+  const at = [], p = new THREE.Vector3(), q = new THREE.Vector3();
+  for (const b of posed.bones) {
+    b.bone.getWorldPosition(p);
+    b.dot.position.copy(p);
+    if (b.parent >= 0) { posed.bones[b.parent].bone.getWorldPosition(q); at.push(q.x, q.y, q.z, p.x, p.y, p.z); }
+  }
+  poseLines.geometry.setAttribute("position", new THREE.Float32BufferAttribute(at, 3));
+}
+function pickPose(i) {
+  if (posePick >= 0 && posed.bones[posePick]) posed.bones[posePick].dot.material.color.set(dotColour(posed.bones[posePick].name));
+  posePick = i;
+  $("pose-one").disabled = i < 0;
+  if (i < 0) {
+    if (gizmo.object && gizmo.object.isBone) gizmo.detach();
+    $("pose-name").textContent = "Click a joint (a dot) to turn it.";
+    return;
+  }
+  const b = posed.bones[i];
+  b.dot.material.color.set(0x35ff6b);
+  gizmo.setMode("rotate");
+  gizmo.setSpace("local");
+  gizmo.attach(b.bone);
+  $("pose-name").textContent = `Turning: ${jointWords(b.name)}. Drag a ring.`;
+}
+const otherSide = name => (/_[lr]$/.test(name) ? name.slice(0, -1) + (name.endsWith("l") ? "r" : "l") : null);
+function mirrorPose(i) {
+  // the same turn on the other side (every joint shares the world's directions, so left to right is a plain flip)
+  const other = $("pose-mirror").checked ? posed.bones.find(b => b.name === otherSide(posed.bones[i].name)) : null;
+  if (!other) return;
+  const q = posed.bones[i].bone.quaternion;
+  other.bone.quaternion.set(q.x, -q.y, -q.z, q.w);
+}
+async function savePose() {
+  const pose = {};
+  for (const b of posed.bones) {
+    const q = b.bone.quaternion;
+    if (Math.abs(q.w) < 0.999999) pose[b.name] = [q.x, q.y, q.z, q.w];
+  }
+  try {
+    const answer = await (await fetch("/pose", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ save: pose }) })).json();
+    if (!answer.ok) throw new Error(answer.error);
+  } catch (err) { say(err.message || String(err), true); }
+}
+gizmo.addEventListener("objectChange", () => {
+  if (!posed || posePick < 0 || gizmo.object !== posed.bones[posePick].bone) return;
+  mirrorPose(posePick);
+  drawPose();
+});
+gizmo.addEventListener("dragging-changed", e => {
+  if (!e.value && posed && gizmo.object && gizmo.object.isBone) savePose();       // a turn is kept as soon as it is let go
+});
+let poseDown = null;
+renderer.domElement.addEventListener("pointerdown", e => { poseDown = tab === "pose" && e.button === 0 ? [e.clientX, e.clientY] : null; });
+renderer.domElement.addEventListener("pointerup", e => {
+  if (!poseDown || !posed || tab !== "pose" || busy || gizmo.dragging) return;
+  if (Math.hypot(e.clientX - poseDown[0], e.clientY - poseDown[1]) > 4) return;   // a drag turned the view
+  const box = renderer.domElement.getBoundingClientRect();
+  let best = -1, bestFar = 14;
+  posed.bones.forEach((b, i) => {
+    const p = b.dot.position.clone().project(camera);
+    if (p.z > 1) return;
+    const far = Math.hypot((p.x + 1) / 2 * box.width + box.left - e.clientX, (1 - p.y) / 2 * box.height + box.top - e.clientY);
+    if (far < bestFar) { best = i; bestFar = far; }
+  });
+  if (best >= 0) pickPose(best);
+});
+function drawPoseTab() {
+  const on = tab === "pose";
+  const showing = (on || tab === "clothes" || tab === "download") && !!posed;
+  if (posed) posed.scene.visible = showing;
+  poseGroup.visible = on && !!posed && $("pose-dots").checked;
+  if (showing && model.body) model.body.visible = false;
+  if (!on && gizmo.object && gizmo.object.isBone) { gizmo.detach(); gizmo.setSpace("world"); mode("translate"); }
+  if (!on) return;
+  $("pose-tools").classList.toggle("hide", !posed);
+  $("pose-note").textContent = !model.body ? "Load the body first, in the Body step."
+    : !bones ? "Find the skeleton first, in the Skeleton step."
+    : posed ? "" : "Getting the body ready to bend…";
+  $("pose-note").classList.toggle("hide", !$("pose-note").textContent);
+  for (const id of ["pose-all", "pose-one"]) $(id).disabled = busy || (id === "pose-one" && posePick < 0);
+}
+async function openPose() {
+  // shows the bendable model, building it first when there is none or the skeleton changed since
+  if (!model.body || !bones || busy) return;
+  try {
+    if (!posed || poseOld) {
+      clearPosed();
+      drawPoseTab();
+      const state = await (await fetch("/state")).json();
+      clothPieces = state.clothed || 0;
+      if (state.pose !== "ready") {
+        clothPieces = 0;
+        const answer = await withProgress("Getting the body ready to bend", async () =>
+          (await fetch("/pose", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" })).json());
+        if (!answer.ok) throw new Error(answer.error);
+      }
+      say("Showing the body…");
+      const file = await loadFile(modelUrl("/files/pose/model.glb"));
+      const tall = info.body.high[2] - info.body.low[2];
+      const found = [];
+      file.scene.traverse(o => {
+        if (o.isSkinnedMesh) o.frustumCulled = false;
+        if (o.isBone) found.push(o);
+      });
+      const list = found.map(bone => {
+        const small = FINGERS.some(f => bone.name.startsWith(f));
+        const dot = new THREE.Mesh(dotShape, new THREE.MeshBasicMaterial({ color: dotColour(bone.name), depthTest: false, transparent: true }));
+        dot.scale.setScalar(tall * (small ? 0.0032 : 0.007));
+        dot.renderOrder = 11;
+        poseGroup.add(dot);
+        return { name: bone.name, bone, parent: found.indexOf(bone.parent), dot };
+      });
+      scene.add(file.scene);
+      posed = { scene: file.scene, bones: list };
+      poseOld = false;
+      // the pose made before, if there is one
+      const pose = await (await fetch(`/files/pose.json?t=${Date.now()}`)).json().catch(() => ({}));
+      for (const b of list) if (pose[b.name]) b.bone.quaternion.fromArray(pose[b.name]);
+    }
+    if (tab !== "pose" && tab !== "clothes" && tab !== "download") { drawPoseTab(); return; }
+    pickPose(-1);
+    refresh(false);
+    drawPose();
+    if (tab === "pose") say("Click a joint (a dot), then drag a ring to bend the body there.");
+    else if (tab === "download") say("The finished character. Pick a file type on the left.");
+    else say(cloth ? "Put the clothes over the body (Move, Turn, Size or Auto place), then press Fit." : "Drop a piece of clothing.");
+  } catch (e) { say(e.message || String(e), true); drawPoseTab(); }
+}
+$("pose-dots").onchange = drawPoseTab;
+$("pose-one").onclick = () => {
+  if (!posed || posePick < 0) return;
+  posed.bones[posePick].bone.quaternion.identity();
+  mirrorPose(posePick);
+  drawPose(); savePose();
+};
+$("pose-all").onclick = () => {
+  if (!posed) return;
+  for (const b of posed.bones) b.bone.quaternion.identity();
+  drawPose(); savePose();
+  say("The body is back as it was joined.");
+};
+
+// ---------------------------------------------------------------- the clothes tab (bring clothes, place them, fit them)
+let cloth = null;                  // { root, inner }: the piece waiting to be fitted (root is what the user moves)
+let clothPieces = 0;               // how many pieces the character wears already
+function clearCloth() {
+  if (!cloth) return;
+  if (gizmo.object === cloth.root) gizmo.detach();
+  scene.remove(cloth.root); dispose(cloth.root);
+  cloth = null;
+}
+function bonePlace(name) {
+  const b = posed && posed.bones.find(x => x.name === name);
+  return b ? b.bone.getWorldPosition(new THREE.Vector3()) : null;
+}
+async function showCloth(data) {
+  // the piece in the scene, with a first guess of its size and place from its shape
+  clearCloth();
+  const file = await loadFile(modelUrl("/files/clothes/model.glb"));
+  const lo = data.low, hi = data.high;
+  const mid = new THREE.Vector3((lo[0] + hi[0]) / 2, (lo[2] + hi[2]) / 2, -(lo[1] + hi[1]) / 2);       // the page's axes
+  const wide = hi[0] - lo[0], tall = hi[2] - lo[2];
+  const root = new THREE.Group();
+  root.userData.clothes = true;
+  file.scene.position.copy(mid).negate();
+  root.add(file.scene);
+  if (posed) posed.scene.updateMatrixWorld(true);
+  const handL = bonePlace("hand_l"), handR = bonePlace("hand_r"), neck = bonePlace("neck_01"), hips = bonePlace("pelvis"),
+    armL = bonePlace("upperarm_l"), armR = bonePlace("upperarm_r"), foot = bonePlace("foot_l"), chest = bonePlace("spine_03");
+  let size = 1;
+  const at = new THREE.Vector3(0, 0, 0);
+  if (handL && handR && neck && hips && armL && armR && foot && chest) {
+    if (wide > 1.25 * tall) {                 // sleeves: as wide as the arms, its top at the neck
+      const elbow = bonePlace("lowerarm_l");      // arm length from the joints, so the body's pose does not matter
+      const reach = elbow ? armL.distanceTo(elbow) + elbow.distanceTo(handL) : 0.5 * handL.distanceTo(handR);
+      size = (armL.distanceTo(armR) + 2 * 0.75 * reach) / wide;
+      at.set((armL.x + armR.x) / 2, neck.y - size * tall / 2, chest.z);
+    } else if (tall > 1.25 * wide) {          // trousers: from the floor to the hips
+      const floor = info.body.low[2];
+      size = 1.08 * (hips.y - floor) / tall;
+      at.set(hips.x, floor + size * tall / 2, hips.z);
+    } else {                                  // a vest, shorts, a skirt: shoulder wide, round the middle
+      size = 1.3 * armL.distanceTo(armR) / wide;
+      at.set(chest.x, (chest.y + hips.y) / 2, chest.z);
+    }
+  }
+  root.position.copy(at);
+  root.scale.setScalar(size);
+  scene.add(root);
+  cloth = { root, inner: file.scene, data };
+}
+function clothMode(name) {
+  gizmo.setSpace("world");
+  gizmo.setMode(name);
+  for (const [id, m] of [["cl-move", "translate"], ["cl-turn", "rotate"], ["cl-size", "scale"]]) $(id).classList.toggle("on", m === name);
+}
+function drawClothesTab() {
+  drawLibrary();
+  const on = tab === "clothes";
+  if (cloth) cloth.root.visible = on;
+  if (!on) { if (cloth && gizmo.object === cloth.root) { gizmo.detach(); mode("translate"); } return; }
+  const ready = !!model.body && !!bones;
+  $("clothes-note").textContent = !model.body ? "Load the body first, in the Body step."
+    : !bones ? "Find the skeleton first, in the Skeleton step."
+    : !posed ? "Getting the body ready…"
+    : clothPieces ? `Wearing ${clothPieces} piece${clothPieces > 1 ? "s" : ""}. Drop another piece to add it.` : "";
+  $("clothes-note").classList.toggle("hide", !$("clothes-note").textContent);
+  $("drop-clothes").classList.toggle("hide", !ready || !posed);
+  $("clothes-tools").classList.toggle("hide", !cloth || !posed);
+  $("cl-off-row").classList.toggle("hide", !clothPieces || !posed);
+  $("cover-box").classList.toggle("hide", !clothPieces || !posed || !!cloth);
+  $("cv-go").disabled = busy || !paint.length;
+  for (const id of ["cl-auto", "cl-pose", "cl-fit", "cl-reset", "cl-last", "cl-off"]) $(id).disabled = busy;
+  if (cloth && posed && gizmo.object !== cloth.root) { gizmo.attach(cloth.root); clothMode("translate"); }
+}
+async function clothJob(label, body) {
+  const answer = await withProgress(label, async () =>
+    (await fetch("/fit", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })).json());
+  if (!answer.ok) throw new Error(answer.error);
+  return answer.result;
+}
+function clothMatrix() {
+  cloth.root.updateMatrixWorld(true);
+  return [...cloth.inner.matrixWorld.elements];
+}
+$("cl-move").onclick = () => clothMode("translate");
+$("cl-turn").onclick = () => clothMode("rotate");
+$("cl-size").onclick = () => clothMode("scale");
+$("cl-auto").onclick = async () => {
+  if (!cloth || busy) return;
+  try {
+    const result = await clothJob("Placing the clothes", { mode: "place", matrix: clothMatrix() });
+    const next = new THREE.Matrix4().fromArray(result.delta).multiply(cloth.root.matrix);
+    next.decompose(cloth.root.position, cloth.root.quaternion, cloth.root.scale);
+    say("Placed. Check it from the side too, then press Fit.");
+  } catch (e) { say(e.message || String(e), true); }
+  drawClothesTab();
+};
+$("cl-pose").onclick = async () => {
+  if (!cloth || !posed || busy) return;
+  try {
+    const result = await clothJob("Bending the body into the clothes' pose", { mode: "pose", matrix: clothMatrix() });
+    for (const b of posed.bones) {
+      if (result.pose[b.name]) b.bone.quaternion.fromArray(result.pose[b.name]); else b.bone.quaternion.identity();
+    }
+    drawPose();
+    await savePose();
+    const turned = Object.keys(result.turned).map(jointWords);
+    say(turned.length ? `Bent to the clothes: ${turned.join(", ")}. Look from the side too, then press Fit.`
+      : "No sleeves or trouser legs were found round the arms and legs, so nothing was bent.", !turned.length);
+  } catch (e) { say(e.message || String(e), true); }
+  drawClothesTab();
+};
+$("cl-fit").onclick = async () => {
+  if (!cloth || busy) return;
+  try {
+    const result = await clothJob("Fitting the clothes", { mode: "fit", matrix: clothMatrix() });
+    clearCloth();
+    clothPieces = result.pieces; undoLeft.clothes = 0; drawUndo();
+    clearPosed();
+    await openPose();
+    $("notes").innerHTML = result.deep > 0.02 * result.points
+      ? `<div class="note bad">Part of this piece was too far inside the body to fix (${Math.round(100 * result.deep / result.points)}% of it). Take the clothes off, bend the body closer to the pose of the clothes in the Pose step, and fit again.</div>` : "";
+    say("The clothes are on. Open the Pose step and bend the body: the clothes move with it.");
+  } catch (e) { say(e.message || String(e), true); }
+  drawClothesTab();
+};
+$("cl-reset").onclick = async () => {
+  if (!cloth || busy) return;
+  await showCloth(cloth.data);
+  drawClothesTab();
+  say("The piece is back where it first appeared.");
+};
+$("cl-last").onclick = async () => {
+  if (busy || !clothPieces) return;
+  try {
+    const result = await clothJob("Taking the last piece off", { remove: "last" });
+    clothPieces = result.pieces; undoLeft.clothes = 0; drawUndo();
+    clearPosed();
+    await openPose();
+    say(clothPieces ? "The last piece is off." : "The clothes are off.");
+  } catch (e) { say(e.message || String(e), true); }
+  drawClothesTab();
+};
+$("cl-off").onclick = async () => {
+  if (busy || !confirm("Take all the clothes off the body?")) return;
+  try {
+    await clothJob("Taking the clothes off", { off: true });
+    clothPieces = 0;
+    clearPosed();
+    await openPose();
+    say("The clothes are off.");
+  } catch (e) { say(e.message || String(e), true); }
+  drawClothesTab();
+};
+
+// ---------------------------------------------------------------- the download step, start over
+function drawDownload() {
+  if (tab !== "download") return;
+  const ready = !!posed;
+  $("get-glb").classList.toggle("hide", !ready);
+  $("get-fbx").classList.toggle("hide", !ready);
+  $("get-body").classList.toggle("hide", ready || !model.body);
+  $("get-body-fbx").classList.toggle("hide", ready || !model.body);
+  $("download-note").textContent = ready ? (clothPieces ? `Wearing ${clothPieces} piece${clothPieces > 1 ? "s" : ""} of clothing.` : "No clothes on it yet.")
+    : !model.body ? "Load the body first, in the Body step."
+    : !bones ? "This body has no skeleton yet. Find it in the Skeleton step to download a character that can move."
+    : "Getting the character ready…";
+}
+async function fbxDownload(what) {
+  // the server writes the FBX (about half a minute), then the browser downloads it
+  if (busy) return;
+  try {
+    const answer = await withProgress("Writing the FBX", async () =>
+      (await fetch("/export", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ what }) })).json());
+    if (!answer.ok) throw new Error(answer.error);
+    const link = document.createElement("a");
+    link.href = what === "character" ? "/files/character.fbx" : `/files/export/${what}.fbx`;
+    link.download = "character.fbx";
+    document.body.appendChild(link); link.click(); link.remove();
+    say("The FBX is downloading.");
+  } catch (e) { say(e.message || String(e), true); }
+}
+async function blinkGlb(e, what) {
+  // a character with a blink: the server puts the blink shapes into the GLB first, then the browser downloads it
+  if (!(blink && blink.made)) return;
+  e.preventDefault();
+  if (busy) return;
+  try {
+    const answer = await withProgress("Writing the GLB", async () =>
+      (await fetch("/export", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ what, format: "glb" }) })).json());
+    if (!answer.ok) throw new Error(answer.error);
+    const link = document.createElement("a");
+    link.href = `/files/export/${what}.glb`;
+    link.download = "character.glb";
+    document.body.appendChild(link); link.click(); link.remove();
+    say("The GLB is downloading, with the blink in it.");
+  } catch (err) { say(err.message || String(err), true); }
+}
+$("get-glb").addEventListener("click", e => blinkGlb(e, "character"));
+$("get-body").addEventListener("click", e => blinkGlb(e, "body"));
+$("download-body").addEventListener("click", e => blinkGlb(e, "body"));
+$("get-fbx").onclick = () => fbxDownload("character");
+for (const b of document.querySelectorAll("button.fbx")) b.onclick = () => fbxDownload(b.dataset.what);
+$("start-over").onclick = async () => {
+  if (busy || !confirm("Empty the whole project and begin again? The body, the parts, the skeleton and the clothes are all removed.")) return;
+  try {
+    const answer = await (await fetch("/reset", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ what: "all" }) })).json();
+    if (!answer.ok) throw new Error(answer.error);
+    location.reload();
+  } catch (e) { say(e.message || String(e), true); }
+};
+// ---------------------------------------------------------------- the brush (paint over a line, then melt it)
+let undoLeft = { join: 0, clothes: 0, cut: {} };     // how many brush or smoothing jobs can still be taken back
+function drawUndo() {
+  $("undo-join").disabled = !undoLeft.join;
+  $("cv-undo").disabled = !undoLeft.clothes;
+  $("undo-join").textContent = "Undo the last smooth or melt" + (undoLeft.join > 1 ? ` (${undoLeft.join} left)` : "");
+  $("cv-undo").textContent = "Undo the last cover" + (undoLeft.clothes > 1 ? ` (${undoLeft.clothes} left)` : "");
+}
+const paint = [];                 // the strokes: { p: point on the model, r: brush radius }
+let brushOn = false, eraseOn = false, painting = false, treeReady = false;
+const dots = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 14, 10),
+  new THREE.MeshBasicMaterial({ color: 0xff7a00, transparent: true, opacity: 0.45, depthWrite: false }), 5000);
+dots.count = 0; dots.frustumCulled = false; scene.add(dots);
+const cursor = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16),
+  new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.22, depthWrite: false }));
+cursor.visible = false; scene.add(cursor);
+const ray = new THREE.Raycaster();
+ray.firstHitOnly = true;
+
+function brushRadius() {
+  const neck = info.body && info.body.neck ? info.body.neck.r : (info.body ? (info.body.high[2] - info.body.low[2]) * 0.035 : 0.05);
+  return neck * $(tab === "clothes" ? "cv-size" : "bsize").value / 100 * 2;
+}
+function drawPaint() {
+  const m = new THREE.Matrix4();
+  paint.forEach((d, i) => { m.makeScale(d.r, d.r, d.r).setPosition(d.p); dots.setMatrixAt(i, m); });
+  dots.count = paint.length;
+  dots.instanceMatrix.needsUpdate = true;
+  $("melt").disabled = busy || !paint.length;
+  $("cv-go").disabled = busy || !paint.length;
+}
+// What the brush paints on: the join being checked, or (in the Clothes step) the dressed character. A model with
+// bones is slow to hit as it is, so plain copies of its surface at rest stand in for it (see restPose).
+let brushProxies = [], proxiesFor = null, poseKept = null;
+function brushTarget() { return tab === "clothes" && posed && clothPieces ? posed.scene : model.joined; }
+function restPose(on) {
+  // the brush works on the character at rest; its pose comes back when the brush is turned off
+  if (!posed) { poseKept = null; return; }
+  if (on && !poseKept) {
+    poseKept = posed.bones.map(b => b.bone.quaternion.clone());
+    for (const b of posed.bones) b.bone.quaternion.identity();
+  } else if (!on && poseKept) {
+    posed.bones.forEach((b, i) => { if (poseKept[i]) b.bone.quaternion.copy(poseKept[i]); });
+    poseKept = null;
+  }
+  posed.scene.updateMatrixWorld(true);
+}
+function under(e) {
+  const target = brushTarget();
+  if (!target) return null;
+  const box = renderer.domElement.getBoundingClientRect();
+  ray.setFromCamera(new THREE.Vector2((e.clientX - box.left) / box.width * 2 - 1, -(e.clientY - box.top) / box.height * 2 + 1), camera);
+  const hit = target === model.joined ? ray.intersectObject(target, true)[0] : ray.intersectObjects(brushProxies, false)[0];
+  return hit ? hit.point : null;
+}
+function stroke(p) {
+  const r = brushRadius();
+  if (eraseOn) {
+    for (let i = paint.length - 1; i >= 0; i--) if (paint[i].p.distanceTo(p) < r) paint.splice(i, 1);
+  } else if (paint.length < 5000 && !paint.some(d => d.p.distanceTo(p) < 0.3 * r && d.r >= r * 0.99)) {
+    paint.push({ p: p.clone(), r });
+  }
+  drawPaint();
+}
+async function prepareBrush() {
+  const target = brushTarget();
+  if (!target) return;
+  if (target !== model.joined) {
+    restPose(true);
+    if (proxiesFor !== target) {
+      say("Preparing the brush…");
+      await new Promise(done => setTimeout(done, 30));
+      brushProxies = [];
+      target.updateMatrixWorld(true);
+      target.traverse(o => {
+        if (!o.isMesh) return;
+        o.geometry.computeBoundsTree();
+        const copy = new THREE.Mesh(o.geometry, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
+        copy.matrixAutoUpdate = false;
+        copy.matrixWorld.copy(o.matrixWorld);
+        brushProxies.push(copy);
+      });
+      proxiesFor = target;
+    }
+    treeReady = true;
+    say("Paint over each spot where skin shows with the left mouse button, then press Cover. The right mouse button turns the view.");
+    return;
+  }
+  if (treeReady) return;
+  say("Preparing the brush…");
+  await new Promise(done => setTimeout(done, 30));
+  model.joined.traverse(o => { if (o.isMesh) o.geometry.computeBoundsTree(); });
+  treeReady = true;
+  say("Paint over the line with the left mouse button, then press Melt. The right mouse button turns the view.");
+}
+async function setBrush(on) {
+  if (on && !brushTarget()) return;      // nothing to paint on yet
+  brushOn = on;
+  if (!on) { eraseOn = false; painting = false; cursor.visible = false; restPose(false); }
+  $("brush").classList.toggle("on", brushOn && !eraseOn);
+  $("erase").classList.toggle("on", brushOn && eraseOn);
+  $("cv-brush").classList.toggle("on", brushOn && !eraseOn);
+  $("cv-erase").classList.toggle("on", brushOn && eraseOn);
+  orbit.mouseButtons = on ? { LEFT: null, MIDDLE: THREE.MOUSE.ROTATE, RIGHT: THREE.MOUSE.ROTATE }
+                          : { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.ROTATE, RIGHT: THREE.MOUSE.PAN };
+  renderer.domElement.style.cursor = on ? "crosshair" : "";
+  if (on) await prepareBrush();
+}
+$("brush").onclick = () => { const on = !(brushOn && !eraseOn); eraseOn = false; setBrush(on); };
+$("erase").onclick = () => { const on = !(brushOn && eraseOn); eraseOn = on; setBrush(on); };
+$("clearpaint").onclick = () => { paint.length = 0; drawPaint(); };
+$("undo-join").onclick = async () => {
+  if (busy || !model.joined || !undoLeft.join) return;
+  try {
+    const answer = await withProgress("Taking the last change back", async () => (await fetch("/undo", { method: "POST" })).json());
+    if (!answer.ok) throw new Error(answer.error);
+    undoLeft.join = answer.result.undo; drawUndo();
+    const view = { position: camera.position.clone(), target: orbit.target.clone() };
+    await showJoined(null, joinedPart);
+    camera.position.copy(view.position); orbit.target.copy(view.target);
+    treeReady = false;
+    if (brushOn) await prepareBrush();
+    say("Taken back. The join is as it was before the last smooth or melt.");
+  } catch (e) { say(e.message || String(e), true); }
+};
+$("cv-undo").onclick = async () => {
+  if (busy || !undoLeft.clothes) return;
+  try {
+    const result = await clothJob("Taking the last cover back", { undo: true });
+    undoLeft.clothes = result.undo; drawUndo();
+    const view = { position: camera.position.clone(), target: orbit.target.clone() };
+    await setBrush(false);
+    paint.length = 0; drawPaint();
+    proxiesFor = null; treeReady = false;
+    clearPosed();
+    await openPose();
+    camera.position.copy(view.position); orbit.target.copy(view.target);
+    say("Taken back. The clothes are as they were before the last cover.");
+  } catch (e) { say(e.message || String(e), true); }
+  drawClothesTab();
+};
+$("cv-brush").onclick = $("brush").onclick;
+$("cv-erase").onclick = $("erase").onclick;
+$("cv-clear").onclick = $("clearpaint").onclick;
+$("cv-size").oninput = () => { cursor.scale.setScalar(brushRadius()); };
+$("cv-go").onclick = async () => {
+  if (busy || !paint.length) return;
+  const points = paint.map(d => [d.p.x, d.p.y, d.p.z, d.r]);
+  try {
+    const result = await clothJob("Covering the painted spots", { cover: points });
+    undoLeft.clothes = result.undo || 0; drawUndo();
+    const view = { position: camera.position.clone(), target: orbit.target.clone() };
+    await setBrush(false);
+    paint.length = 0; drawPaint();
+    proxiesFor = null; treeReady = false;
+    clearPosed();
+    await openPose();
+    camera.position.copy(view.position); orbit.target.copy(view.target);      // stay where the user was looking
+    say(result.skin || result.cloth ? "Covered. Paint and cover again if a spot still shows."
+                                    : "Nothing needed covering there: paint right on the skin that shows.");
+  } catch (e) { say(e.message || String(e), true); }
+  drawClothesTab();
+};
+$("bsize").oninput = () => { cursor.scale.setScalar(brushRadius()); };
+renderer.domElement.addEventListener("pointerdown", e => {
+  if (!brushOn || e.button !== 0 || busy || !treeReady) return;
+  painting = true;
+  renderer.domElement.setPointerCapture(e.pointerId);
+  const p = under(e);
+  if (p) stroke(p);
+});
+renderer.domElement.addEventListener("pointermove", e => {
+  if (!brushOn || !treeReady) return;
+  const p = under(e);
+  cursor.visible = !!p;
+  if (!p) return;
+  cursor.position.copy(p);
+  cursor.scale.setScalar(brushRadius());
+  if (painting) stroke(p);
+});
+for (const name of ["pointerup", "pointercancel"]) renderer.domElement.addEventListener(name, () => { painting = false; });
+renderer.domElement.addEventListener("pointerleave", () => { if (!painting) cursor.visible = false; });
+
+$("melt").onclick = async () => {
+  if (busy || !paint.length) return;
+  const body = { points: paint.map(d => [d.p.x, d.p.y, d.p.z, d.r]) };
+  try {
+    const answer = await withProgress("Melting the painted area", async () =>
+      (await fetch("/melt", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })).json());
+    if (!answer.ok) throw new Error(answer.error);
+    say("Showing the model…");
+    const notes = $("notes").innerHTML.replace(/<p class="melt">.*?<\/p>/, "");
+    const view = { position: camera.position.clone(), target: orbit.target.clone() };
+    await showJoined(null);
+    camera.position.copy(view.position); orbit.target.copy(view.target);      // stay where the user was looking
+    undoLeft.join = answer.result.undo || 0; drawUndo();
+    const n = answer.result.melts;
+    $("notes").innerHTML = notes + `<p class="melt">Melted ${n} time${n > 1 ? "s" : ""} with the brush.</p>`;
+    if (brushOn) await prepareBrush();
+    say("Melted. Paint and melt again if a line is still there.");
+  } catch (e) { say(e.message || String(e), true); }
+};
+
+// ---------------------------------------------------------------- the join
+function dropJoined() {
+  // takes the join being checked out of the scene (the tab's refresh shows what comes instead)
+  if (model.joined) { scene.remove(model.joined); dispose(model.joined); model.joined = null; }
+  joinedPart = null;
+  paint.length = 0; drawPaint(); treeReady = false; cursor.visible = false;
+}
+async function showJoined(result, which) {
+  const object = await loadGlb(modelUrl("/files/out/joined.glb"));
+  which = which || joinedPart;      // shown again after a smooth, a melt or an undo: still the same part's join
+  dropJoined();
+  model.joined = object;
+  joinedPart = which;
+  scene.add(object);
+  if (result) {
+    const hand = result.kind === "hand", lines = [];
+    for (const n of result.notes || []) lines.push(`<p class="warn">${n}</p>`);
+    lines.push(`<p>${(result.triangles / 1000).toFixed(0)}k triangles, one mesh. ${hand ? "Wrist" : "Neck"} sewn with ${result.sewn} triangles.` +
+               (result.colour && result.colour.done ? (hand ? " Hand skin colour moved to the arm's." : " Body skin colour moved to the head's.") : " Skin colour not changed.") + `</p>`);
+    $("notes").innerHTML = lines.join("");
+  }
+  refresh(false);
+}
+$("join").onclick = async () => {
+  if (busy || !placing()) return;
+  const which = part, { root, holder } = rig[which];
+  holder.updateWorldMatrix(true, false);
+  if (isHand(which)) joinedAt = root.position.clone();
+  undoLeft.join = 0; drawUndo();
+  const body = { part: which, matrix: holder.matrixWorld.elements, seam: +$("seam").value / 100, colour: $("colour").checked };
+  if (isHand(which)) { body.placing = handMeasure(which); placingSaved[which] = body.placing; }
+  try {
+    const answer = await withProgress(`Joining the ${NAMES[which]}`, async () =>
+      (await fetch("/join", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })).json());
+    if (!answer.ok) throw new Error(answer.error);
+    say("Showing the joined model…");
+    loading("Showing the joined model");
+    try { await showJoined(answer.result, which); } finally { loading(); }
+    focus(0);
+    say(`Joined. Turn the view to check the ${isHand(which) ? "wrist" : "neck"}. Keep it, or undo and place it again.`);
+  } catch (e) { say(e.message || String(e), true); }
+};
+async function keepJoin() {
+  // the join being checked becomes part of the body; true when it worked
+  if (!model.joined) return true;
+  const which = joinedPart;
+  try {
+    const answer = await withProgress(`Keeping the ${NAMES[which]}`, async () => (await fetch("/keep", { method: "POST" })).json());
+    if (!answer.ok) throw new Error(answer.error);
+    setBrush(false);
+    $("notes").innerHTML = "";
+    await showSlot("body", answer.info, true);
+    clearSkeleton();                // the body changed shape: the skeleton has to be found again
+    kept.add(which);
+    return true;
+  } catch (e) { say(e.message || String(e), true); return false; }
+}
+$("keep").onclick = async () => {
+  if (busy || !model.joined) return;
+  const which = joinedPart;
+  if (!(await keepJoin())) return;
+  // on to the next part that is not on the body yet
+  const next = PARTS.find(p => !kept.has(p));
+  tab = next || "body";
+  const found = refresh(true);
+  if (next && model[next] && !found) say(`The ${NAMES[which]} is on the body now. The end of the ${sideOf(next)} arm was not found: put the ${NAMES[next]} in place with Move and Turn.`, true);
+  else say(`The ${NAMES[which]} is on the body now. ` + (next ? (model[next] ? `Next: the ${NAMES[next]}.` : `Next: drop the ${NAMES[next]} model, or open another tab.`)
+                                                              : "Every part is on. Open the Skeleton step next."));
+};
+$("smooth").onclick = async () => {
+  if (busy) return;
+  try {
+    const answer = await withProgress("Smoothing the join", async () => (await fetch("/smooth", { method: "POST" })).json());
+    if (!answer.ok) throw new Error(answer.error);
+    say("Showing the smoothed model…");
+    const notes = $("notes").innerHTML.replace(/<p class="smooth">.*?<\/p>/, "");
+    await showJoined(null, joinedPart);
+    undoLeft.join = answer.result.undo || 0; drawUndo();
+    const n = answer.result.passes;
+    $("notes").innerHTML = notes + `<p class="smooth">Smoothed ${n} time${n > 1 ? "s" : ""}` +
+      (answer.result.colour_blended ? ": shape eased and skin colour blended at the join." : ": shape eased at the join.") + `</p>`;
+    if (brushOn) await prepareBrush();
+    say("Smoothed. Press it again for more, or undo to place the part again without it.");
+  } catch (e) { say(e.message || String(e), true); }
+};
+$("edit").onclick = () => {
+  if (busy || !model.joined) return;
+  const which = joinedPart;
+  setBrush(false); dropJoined(); $("notes").innerHTML = "";
+  tab = which;
+  refresh(true);
+  say(`Move the ${NAMES[which]}, then press Join again.`);
+};
+
+// ---------------------------------------------------------------- how detailed the view is
+function drawDetail() {
+  $("detail").textContent = "Detail: " + DETAILS[detail][0];
+  const menu = $("detail-menu");
+  menu.innerHTML = "";
+  for (const [id, [name, text]] of Object.entries(DETAILS)) {
+    const b = document.createElement("button");
+    b.setAttribute("role", "radio"); b.setAttribute("aria-checked", id === detail);
+    b.innerHTML = `<b>${name}${id === detailBest ? " (best for this computer)" : ""}</b><small>${text}</small>`;
+    b.onclick = () => setDetail(id);
+    menu.appendChild(b);
+  }
+  const p = document.createElement("p");
+  p.textContent = "This only changes the view. Your downloads always have the full detail.";
+  menu.appendChild(p);
+}
+function openDetail(on) {
+  $("detail-menu").style.left = $("tools").offsetLeft + Math.max(0, Math.min($("detail").offsetLeft, view.clientWidth - 360)) + "px";
+  $("detail-menu").classList.toggle("hide", !on);
+  $("detail").setAttribute("aria-expanded", on);
+}
+$("detail").onclick = () => openDetail($("detail-menu").classList.contains("hide"));
+window.addEventListener("pointerdown", e => { if (!e.target.closest("#detail-menu, #detail")) openDetail(false); });
+window.addEventListener("keydown", e => { if (e.key === "Escape") openDetail(false); });
+function swapModel(old, fresh) {
+  // the same model in another detail, in the same place
+  fresh.position.copy(old.position); fresh.quaternion.copy(old.quaternion); fresh.scale.copy(old.scale); fresh.visible = old.visible;
+  old.parent.add(fresh); old.parent.remove(old);
+  dispose(old);
+  return fresh;
+}
+async function setDetail(id) {
+  openDetail(false);
+  if (id === detail || busy) return;
+  const before = detail;
+  detail = id;
+  drawDetail();
+  try {
+    if (brushOn) await setBrush(false);
+    await withProgress("Changing the detail of the view", async () => {
+      for (const slot of ["body", ...PARTS]) if (model[slot] && !kept.has(slot)) {
+        $("load-step").textContent = `Loading the ${NAMES[slot]}`;
+        model[slot] = swapModel(model[slot], await loadGlb(modelUrl(`/files/${slot}/model.glb`)));
+      }
+      if (model.joined) model.joined = swapModel(model.joined, await loadGlb(modelUrl("/files/out/joined.glb")));
+      if (cloth) cloth.inner = swapModel(cloth.inner, await loadGlb(modelUrl("/files/clothes/model.glb")));
+      if (blinkHead) { blinkHead = swapModel(blinkHead, await loadGlb(modelUrl("/files/blink.glb"))); $("bl-close").value = 0; }
+    });
+    localStorage.setItem("studio-detail", detail);
+    treeReady = false; proxiesFor = null;
+    const eye = { position: camera.position.clone(), target: orbit.target.clone() };
+    if (posed) {
+      await savePose();
+      clearPosed();
+      if (["pose", "clothes", "download"].includes(tab)) await openPose();
+    }
+    refresh(false);
+    camera.position.copy(eye.position); orbit.target.copy(eye.target);
+    say(`The view is in ${DETAILS[detail][0]} detail now.`);
+  } catch (e) { detail = before; drawDetail(); say("The other detail could not be loaded. " + (e.message || ""), true); }
+}
+drawDetail();
+
+window.studio = { setDetail, get detail() { return detail; },  get blink() { return { state: blink, eyes: blinkEyes, head: blinkHead, editing: blinkEditing, group: blinkGroup }; }, knife, refs, showCloth, drawClothesTab, getCloth: () => cloth, getPosed: () => posed, model, info, rig, kept, scene, camera, orbit, paint, drawPaint, under, openTab, get tab() { return tab; }, get joinedPart() { return joinedPart; } };   // for checking in the console
+
+// the studio runs on the user's own computer: say so when it is small for this work (memory and free disk space in GB)
+function checkComputer({ memory, disk }) {
+  if (memory && memory < 12) {
+    detailBest = "light";
+    if (!localStorage.getItem("studio-detail")) detail = "light";
+    drawDetail();
+  }
+  const lines = [];
+  if (memory && memory < 15) lines.push(`This computer has ${Math.round(memory)} GB of memory. Very detailed models need 16 GB. Use smaller models, and close other programs.`);
+  if (disk !== null && disk !== undefined && disk < 10) lines.push(`Only ${Math.round(disk)} GB is free on this disk. One character can take several GB, so make some room first.`);
+  if (!lines.length || sessionStorage.getItem("studio-pc")) return;
+  $("pc-text").textContent = lines.join(" ");
+  $("pc-note").classList.remove("hide");
+}
+$("pc-ok").onclick = () => { $("pc-note").classList.add("hide"); sessionStorage.setItem("studio-pc", "seen"); };
+
+// ---------------------------------------------------------------- start: pick up the last models
+(async () => {
+  loading("Opening your project");
+  try {
+    const state = await (await fetch("/state")).json();
+    clothPieces = state.clothed || 0;
+    placingSaved = state.placing || {};
+    undoLeft = Object.assign({ join: 0, clothes: 0, cut: {} }, state.undo || {});
+    blink = state.blink && state.blink.eyes ? state.blink : null;
+    drawUndo();
+    try { library = await (await fetch("/library")).json(); } catch (e) {}
+    if (!state.blender) say("Blender was not found on this computer. Install Blender 5.0, then start the studio again.", true);
+    checkComputer(state.pc || {});
+    for (const slot of ["body", ...PARTS]) if (state[slot]) { loading("Opening your project", `Loading the ${NAMES[slot]}`); await showSlot(slot, state[slot], true, (state.kept || []).includes(slot) ? "light" : detail); }      // (a part already on the body is not shown any more)
+    for (const k of state.kept || []) kept.add(k);
+    if (state.skeleton && model.body) await loadSkeleton();
+    if (state.joined && model.body && model[state.joined]) {
+      // pick up the join that was being checked
+      tab = state.joined;
+      loading("Opening your project", "Loading the last join");
+      await showJoined(null, state.joined);
+      $("notes").innerHTML = "<p>This is your last join.</p>";
+      focus(0);
+      say("Your last join. Keep it, smooth it, fix a line with the brush, or undo and place it again.");
+    } else {
+      const cut = sessionStorage.getItem("studio-cut");        // the body was just cut: stay on its step, where the cut can be undone
+      sessionStorage.removeItem("studio-cut");
+      tab = model.body && !cut ? (PARTS.find(p => model[p] && !kept.has(p)) || "body") : "body";
+      if (state.blender) show(true); else refresh(true);
+      if (cut && model.body) say(cut);
+    }
+  } catch (e) { say("The studio did not answer. Reload the page in a moment.", true); }
+  loading();
+})();
+</script>
+</body>
+</html>

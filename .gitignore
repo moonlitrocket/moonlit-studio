@@ -1,0 +1,13 @@
+# your projects and your library stay on your computer
+jobs/
+library/*
+!library/.gitkeep
+__pycache__/
+*.pyc
+.env
+*.env
+client_secret*
+*.zip
+*.glb
+*.fbx
+*.blend*

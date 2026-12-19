@@ -1,0 +1,2 @@
+# the start file needs Windows line ends, as they are
+*.bat -text
