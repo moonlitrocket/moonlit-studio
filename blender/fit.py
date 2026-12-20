@@ -10,9 +10,11 @@
 #                 3. every clothes point takes the bone weights of the skin under it
 #                 4. the clothes are bent back to the rest pose with those weights, and bound to the skeleton
 #                 so from then on the clothes bend with the body.
+#                 With "tight" the piece first takes the shape of the body: what stands away from the skin comes in,
+#                 what is inside comes out, and only its thickness and its small folds stay.
 #
 # blender -b <posed.blend> --python fit.py -- <posed.npz> <pose.json> <clothes.glb> <params.json> <out.glb> <out.blend>
-# params.json: {"matrix": [16 numbers, the clothes' three.js world matrix], "mode": "fit" | "place"}
+# params.json: {"matrix": [16 numbers, the clothes' three.js world matrix], "mode": "fit" | "place" | "pose", "tight": true | false}
 import json
 import os
 import sys
@@ -20,7 +22,7 @@ import sys
 import bmesh
 import bpy
 import numpy as np
-from mathutils import Matrix, Quaternion
+from mathutils import Matrix, Quaternion, Vector
 from mathutils.bvhtree import BVHTree
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -30,6 +32,7 @@ weights_path, pose_path, clothes_path, params_path, out_glb, out_blend = sys.arg
 with open(params_path, encoding="utf-8") as f:
     P = json.load(f)
 MODE = P.get("mode", "fit")
+TIGHT = bool(P.get("tight")) and MODE == "fit"
 pose = {}
 if os.path.isfile(pose_path):
     with open(pose_path, encoding="utf-8") as f:
@@ -41,6 +44,7 @@ arm = bpy.data.objects["Skeleton"]
 data = np.load(weights_path)
 names = [str(n) for n in data["names"]]
 order, top = data["order"].astype(np.int64), data["top"].astype(np.float64)
+weight_of = top                 # (how much each of them counts)
 V = L.coords(body)
 height = float(V[:, 2].max() - V[:, 2].min())
 GAP = 0.002 * height            # the air left between skin and cloth
@@ -97,6 +101,9 @@ face_n /= np.maximum(np.linalg.norm(face_n, axis=1, keepdims=True), 1e-20)
 tree = BVHTree.FromPolygons(Vp.tolist(), tris.tolist())
 
 
+ids = np.arange(len(tris))        # which triangles of the skin are in the tree (all of them, until under_cloth() leaves some out)
+
+
 def nearest(points):
     """For every point: the nearest place on the posed skin, its triangle, and how far OUTSIDE the skin it is"""
     n = len(points)
@@ -105,10 +112,73 @@ def nearest(points):
         hit = tree.find_nearest(p)
         loc[i] = hit[0]
         face[i] = hit[2]
+    face = ids[face]
     away = points - loc
     out = np.einsum("ni,ni->n", away, face_n[face])
     far = np.linalg.norm(away, axis=1)
     return loc, face, np.where(out >= 0, far, -far), far
+
+
+ARM = ("upperarm", "lowerarm", "hand", "thumb", "index", "middle", "ring", "pinky")
+
+
+def under_cloth(C, faces):
+    """Leaves out of the tree the skin the clothes only hang beside. The hem of a shirt is often nearer to a hand than to the
+    hip; tied to that hand it would fly out with it. An arm (or the head) counts only where the clothes go round it."""
+    global tree, ids
+    main = order[:, 0]
+    cloth_tree = BVHTree.FromPolygons(C.tolist(), faces.tolist())
+    point_n = np.zeros_like(Vp)
+    for k in range(3):
+        for c in range(3):
+            point_n[:, c] += np.bincount(tris[:, k], weights=face_n[:, c], minlength=len(Vp))
+    point_n /= np.maximum(np.linalg.norm(point_n, axis=1, keepdims=True), 1e-20)
+    drop = np.zeros(len(Vp), bool)
+    for b, name in enumerate(names):
+        if not name.startswith(ARM) and name != "head":
+            continue
+        mine = np.nonzero(main == b)[0]
+        if len(mine) < 12:
+            continue
+        kids = [k for k in names if parent_of[k] == name]
+        a = world[name][:3, 3]
+        d = (world[kids[0]][:3, 3] if kids and name != "head" else Vp[mine].mean(0)) - a
+        d /= max(float(np.linalg.norm(d)), 1e-12)
+        along = (Vp[mine] - a) @ d
+        u = np.cross(d, [0.0, 0.0, 1.0] if abs(d[2]) < 0.9 else [1.0, 0.0, 0.0])
+        u /= np.linalg.norm(u)
+        v = np.cross(d, u)
+        bins = ((along - along.min()) / (0.012 * height)).astype(int)
+        for k in np.unique(bins):
+            ring = mine[bins == k]
+            q = Vp[ring] - Vp[ring].mean(0)
+            part = ((np.arctan2(q @ v, q @ u) + np.pi) / (2 * np.pi) * 12).astype(int) % 12
+            covered, seen = 0, 0
+            for s in range(12):
+                some = ring[part == s]
+                if not len(some):
+                    continue
+                some = some[::max(1, len(some) // 6)][:6]
+                hits = 0
+                for i in some.tolist():
+                    p, n = Vector(Vp[i].tolist()), Vector(point_n[i].tolist())
+                    # over the skin, or a little under it where the skin comes through
+                    if cloth_tree.ray_cast(p, n, 0.08 * height)[0] is not None or cloth_tree.ray_cast(p, -n, 0.012 * height)[0] is not None:
+                        hits += 1
+                seen += 1
+                covered += 2 * hits >= len(some)
+            if covered < 0.65 * seen:
+                drop[ring] = True
+    if not drop.any():
+        return
+    tri_main = drop[tris].sum(1) >= 2
+    pick = C[::max(1, len(C) // 4000)]
+    touched = tri_main[nearest(pick)[1]].mean()
+    if touched > 0.5:               # the piece itself belongs there: a mask, glasses, an elbow pad
+        return
+    ids = np.nonzero(~tri_main)[0]
+    tree = BVHTree.FromPolygons(Vp.tolist(), tris[ids].tolist())
+    print("INFO skin the clothes only hang beside: %d of %d triangles, %.2f%% of the cloth was nearest to it" % (tri_main.sum(), len(tris), 100 * touched), flush=True)
 
 
 L.step("Reading the clothes")
@@ -116,7 +186,7 @@ before = set(bpy.data.objects)
 cloth = L.one_mesh([o for o in L.import_file(clothes_path) if o.type == "MESH"], "Clothes")
 for o in [o for o in bpy.data.objects if o not in before and o is not cloth]:
     bpy.data.objects.remove(o, do_unlink=True)
-cloth.name = "Clothes%d" % len([o for o in bpy.data.objects if o.name.startswith("Clothes")])
+cloth.name = "Clothes%d" % (1 + max([int(o.name[7:] or 0) for o in bpy.data.objects if o.name.startswith("Clothes") and o is not cloth and o.name[7:].isdigit()], default=0))
 e = P["matrix"]
 page = Matrix([[e[c * 4 + r] for c in range(4)] for r in range(4)])
 turn = Matrix(((1, 0, 0, 0), (0, 0, -1, 0), (0, 1, 0, 0), (0, 0, 0, 1)))
@@ -226,7 +296,8 @@ if MODE == "pose":
     print("RESULT " + json.dumps({"pose": new_pose, "turned": {n: round(float(np.degrees(a)), 1) for n, a in changed.items() if a > 0.003}}), flush=True)
     sys.exit(0)
 
-if MODE == "place":
+def find_place():
+    """The size and the small move that lay the clothes as close round the posed body as they can"""
     L.step("Finding the best size and place")
     pick = C[::max(1, len(C) // 2500)]
     mid = (pick.min(0) + pick.max(0)) / 2
@@ -254,9 +325,9 @@ if MODE == "place":
         part = min(parts, key=lambda q: 0.0 if q[0] <= cx <= q[-1] else min(abs(q[0] - cx), abs(q[-1] - cx)))
         return float(part[0]), float(part[-1])
 
-    body_cx = float(np.median(Vp[:, 0]))
+    body_cx, most = float(np.median(Vp[:, 0])), 0.2
     every = C[::max(1, len(C) // 40000)]                # the piece in fine detail: a thin slice of it must not look torn
-    for _ in range(3):
+    for _ in range(0 if TIGHT else 3):              # (for a tight fit the user has put it on already: only small steps from there)
         pts = (every - mid) * np.exp(a[0]) + mid + a[1:]
         lo, hi = pts[:, 2].min(), pts[:, 2].max()
         z = lo + 0.2 * (hi - lo)
@@ -269,8 +340,10 @@ if MODE == "place":
         a[0] += np.log(grow)
         a[1] += (w[0] + w[1]) / 2 - (g[0] + g[1]) / 2
     tall = (every[:, 2].max() - every[:, 2].min()) * np.exp(a[0])
-    if tall > 1.1 * height or cost(a) > 1.5 * first:
-        a = np.zeros(4)                                    # the measure went wrong: start from where the user put it
+    if tall > 1.1 * height or cost(a) > 1.5 * first or not 0.5 < np.exp(a[0]) < 2:
+        most = 0.1                                         # (and then the size changes little: loose trousers stay long)
+        a = np.zeros(4)                                    # the measure went wrong (one leg against a whole pair of trousers,
+                                                           # for example): start from where the user put it
     best = cost(a)
     start, begin = float(a[0]), a.copy()
     for _ in range(7):
@@ -281,12 +354,17 @@ if MODE == "place":
                 for way in (1, -1):
                     b = a.copy()
                     b[k] += way * stride[k]
-                    if abs(b[0] - start) > 0.2 or np.abs(b[1:] - begin[1:]).max() > 0.12 * height:
+                    if abs(b[0] - start) > most or np.abs(b[1:] - begin[1:]).max() > 0.12 * height:
                         continue
                     c = cost(b)
                     if c < best - 1e-9:
                         a, best, moved = b, c, True
         stride /= 2
+    return a, mid, first, best
+
+
+if MODE == "place":
+    a, mid, first, best = find_place()
     k = float(np.exp(a[0]))
     D = np.eye(4)
     D[:3, :3] *= k
@@ -322,6 +400,10 @@ def finer():
     bm.free()
 
 
+if TIGHT:                       # it need not be put on exactly: the small rest of the placing is done here
+    a, mid, first, best = find_place()
+    if best < first:
+        C = (C - mid) * np.exp(a[0]) + mid + a[1:]
 L.set_coords(cloth, C)
 ends = np.empty(len(cloth.data.edges) * 2, np.int64)
 cloth.data.edges.foreach_get("vertices", ends)
@@ -349,11 +431,107 @@ def spread(values, passes):
     return values
 
 
+cloth.data.calc_loop_triangles()
+c_tris = np.empty(len(cloth.data.loop_triangles) * 3, np.int64)
+cloth.data.loop_triangles.foreach_get("vertices", c_tris)
+under_cloth(C, c_tris.reshape(-1, 3))
+
+
+def tighten(C):
+    """The piece takes the shape of the body. Every round looks how far the piece stands from the skin and takes that away,
+    first over wide areas (so a piece that was put on a little wrong slides into its place), then over small ones. The move
+    is blurred in space, so both sides of the cloth, its ribs and its seams go together and keep their shape. Each arm and
+    each leg has a move of its own: where two of them nearly touch, one must not pull on the other."""
+    rng = np.random.default_rng(1)
+    sample = rng.permutation(len(C))[:150000]
+    cell = 0.006 * height
+    block = 0.012 * height
+    part_of = np.array([(0 if not n.endswith(("_l", "_r")) or n.startswith("clavicle") else
+                         (1 if n.startswith(("thigh", "calf", "foot", "ball")) else 3) + (n.endswith("_r"))) for n in names])
+    for wide in (0.05, 0.035, 0.025, 0.018, 0.014, 0.012, 0.012, 0.012):
+        low = C.min(0) - 0.03 * height
+        size = tuple(np.ceil((C.max(0) + 0.03 * height - low) / cell).astype(int) + 2)
+        cells = int(np.prod(size))
+
+        def corners(points):
+            p = (points - low) / cell
+            i0 = np.floor(p).astype(np.int64)
+            f = p - i0
+            for dx in (0, 1):
+                for dy in (0, 1):
+                    for dz in (0, 1):
+                        yield (np.ravel_multi_index((i0[:, 0] + dx, i0[:, 1] + dy, i0[:, 2] + dz), size),
+                               np.abs(1 - dx - f[:, 0]) * np.abs(1 - dy - f[:, 1]) * np.abs(1 - dz - f[:, 2]))
+
+        def blur(grid, s):
+            for axis in range(3):
+                apart = np.abs(np.arange(grid.shape[axis])[:, None] - np.arange(grid.shape[axis])[None])
+                K = np.where(apart <= np.ceil(3 * s), np.exp(-0.5 * (apart / s) ** 2), 0.0)
+                grid = np.moveaxis(np.tensordot(K, grid, (1, axis)), 0, axis)
+            return grid
+
+        Q = C[sample]
+        loc, face, signed, far = nearest(Q)
+        out = np.where((far < 1e-7)[:, None], face_n[face], np.where(signed >= 0, 1.0, -1.0)[:, None] * (Q - loc) / np.maximum(far, 1e-9)[:, None])
+        # the side of the cloth that is seen is the one that has to lie even: the highest points round here
+        at = np.floor((Q - low) / block + rng.random(3)).astype(np.int64)
+        _, key = np.unique((at[:, 0] * 4096 + at[:, 1]) * 4096 + at[:, 2], return_inverse=True)
+        rank = np.lexsort((signed, key))
+        many = np.bincount(key)
+        first_of = np.concatenate([[0], np.cumsum(many)[:-1]])
+        top = signed[rank[first_of + ((many - 1) * 0.85).astype(int)]]
+        under = signed[rank[first_of + ((many - 1) * 0.15).astype(int)]]
+        thick = min(float(np.median((top - under)[many >= 8])) if (many >= 8).any() else 0.0, 0.006 * height)
+        move = (GAP + thick - top[key])[:, None] * out
+        # which arm or leg every point belongs to, from the skin under it
+        share = np.zeros((len(Q), 5))
+        corner = tris[face, 0]
+        for k in range(order.shape[1]):
+            np.add.at(share, (np.arange(len(Q)), part_of[order[corner, k]]), weight_of[corner, k])
+        fields, shares = [], []
+        ways = list(corners(Q))
+        s = wide * height / cell / 2
+        for part in range(5):
+            w_part = share[:, part] + 0.02
+            grids = []
+            for c in range(4):
+                g = np.zeros(cells)
+                for flat, w in ways:
+                    g += np.bincount(flat, weights=w * w_part * (move[:, c] if c < 3 else 1.0), minlength=cells)
+                grids.append(blur(g.reshape(size), s).ravel())
+            fields.append(np.stack([g / np.maximum(grids[3], 1e-12) for g in grids[:3]], 1))
+            g = np.zeros(cells)
+            for flat, w in ways:
+                g += np.bincount(flat, weights=w * share[:, part], minlength=cells)
+            shares.append(blur(g.reshape(size), 0.8).ravel())
+        shares = np.stack(shares, 1)
+        shares /= np.maximum(shares.sum(1, keepdims=True), 1e-12)
+        field = [shares[:, part, None] * fields[part] for part in range(5)]
+        whole = sum(field)
+        done = np.empty_like(C)
+        for a in range(0, len(C), 400000):
+            got = np.zeros((len(C[a:a + 400000]), 3))
+            for flat, w in corners(C[a:a + 400000]):
+                got += w[:, None] * whole[flat]
+            done[a:a + 400000] = C[a:a + 400000] + got
+        C = done
+        off = np.abs(top - GAP - thick) / height
+        print("INFO tight %.3f: the cloth was %.4f from where it should lie (nine in ten under %.4f), thickness %.4f" % (wide, np.median(off), np.percentile(off, 90), thick / height), flush=True)
+    return C
+
+
+if TIGHT:
+    L.step("Making the clothes tight")
+    C = tighten(C)
+
 L.step("Moving the clothes off the skin")
 start = C.copy()
 deep = 0
+loc, face, signed, far = nearest(C)
+again = np.empty(0, np.int64)
 for turn_no in range(3):
-    loc, face, signed, far = nearest(C)
+    if len(again):                          # only what moved has to be measured again
+        loc[again], face[again], signed[again], far[again] = nearest(C[again])
     need = np.clip(GAP - signed, 0, None)
     too_deep = need > CAP                       # this far inside is not a poke: the piece is in the wrong place there
     deep = int(too_deep.sum())
@@ -365,6 +543,7 @@ for turn_no in range(3):
     soft = spread(move, 4)                      # neighbours come along, so the cloth lifts as a hill, not as spikes
     grow = np.linalg.norm(soft, axis=1) > np.linalg.norm(move, axis=1)
     move[grow] = soft[grow]
+    again = np.nonzero(np.linalg.norm(move, axis=1) > 1e-9)[0]
     C += move
     total = C - start
     size = np.linalg.norm(total, axis=1)
@@ -373,7 +552,8 @@ for turn_no in range(3):
 moved = np.linalg.norm(C - start, axis=1)
 
 L.step("Giving the clothes the body's bones")
-loc, face, signed, far = nearest(C)
+if len(again):
+    loc[again], face[again], signed[again], far[again] = nearest(C[again])
 tri = tris[face]
 A, B, Cc = Vp[tri[:, 0]], Vp[tri[:, 1]], Vp[tri[:, 2]]
 v0, v1, v2 = B - A, Cc - A, loc - A
@@ -412,6 +592,11 @@ for b in range(len(names)):
 cloth.parent = arm
 cloth.modifiers.new("Skeleton", "ARMATURE").object = arm
 
+import layers
+if len(layers.pieces()) > 1:
+    L.step("Putting it under the other clothes" if P.get("under") else "Putting it over the other clothes")
+layers.wear(cloth, str(P.get("title", "")), bool(P.get("under")), body)
+
 L.step("Saving the model")
 bpy.ops.object.select_all(action="DESELECT")
 for o in bpy.data.objects:
@@ -422,5 +607,5 @@ bpy.ops.export_scene.gltf(filepath=out_glb, export_format="GLB", use_selection=T
                           export_animations=False)
 bpy.ops.wm.save_as_mainfile(filepath=out_blend)
 print("RESULT " + json.dumps({"points": count, "moved": int((moved > 0.25 * GAP).sum()), "most": float(moved.max() / height),
-                              "deep": deep, "pieces": len([o for o in bpy.data.objects if o.name.startswith("Clothes")])}),
+                              "deep": deep, "list": layers.listed(), "pieces": len([o for o in bpy.data.objects if o.name.startswith("Clothes")])}),
       flush=True)

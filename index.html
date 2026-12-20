@@ -21,6 +21,35 @@
   .drop small { display:block; margin-top:2px; overflow-wrap:anywhere; }
   .row { display:flex; gap:6px; flex-wrap:wrap; }
   button { background:var(--field); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:7px 10px; cursor:pointer; font:inherit; }
+  #fa-all { display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-bottom:8px; }
+  #fa-all button { margin:0; justify-content:flex-start; }
+  #fa-parts { border-top:1px solid var(--line); margin-top:12px; padding-top:10px; }
+  #fa-parts .fa-part { margin-bottom:8px; }
+  #fa-parts .fa-part label b { float:right; font-weight:600; color:var(--text); }
+  #fa-parts .fa-part > div { display:flex; align-items:center; gap:8px; margin-top:3px; }
+  #fa-parts .stepper { flex:1; }
+  #fa-parts .fa-side { flex:none; width:10px; color:var(--dim); }
+  #fa-parts:not(.two) .fa-side { display:none; }
+  #fa-all button.on { border-color:#3d66ff; background:#1b2a55; }
+  #te-see, #te-styles { display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-bottom:8px; }
+  #te-styles { grid-template-columns:1fr 1fr 1fr; }
+  #te-see button, #te-styles button { margin:0; padding:7px 4px; }
+  #cl-worn .piece { display:flex; align-items:center; gap:6px; padding:5px 0; }
+  #cl-worn .piece b { flex:1; min-width:0; font-weight:500; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  #cl-worn .piece button { width:auto; flex:none; padding:6px 9px; font-size:12px; }
+  #cl-worn .piece em { font-style:normal; font-size:12px; opacity:.65; padding:0 4px; }
+  .poses { display:grid; grid-template-columns:repeat(4, 1fr); gap:6px; margin-bottom:4px; }
+  .poses button { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; padding:7px 2px; font-size:11.5px; line-height:1.2; }
+  .poses svg { width:34px; height:38px; stroke:currentColor; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round; fill:none; opacity:.9; }
+  #te-which { display:grid; grid-template-columns:1fr 1fr; margin:12px 0 10px; }
+  #te-which button { flex:1; }
+  #cl-how { display:grid; grid-template-columns:1fr 1fr; margin:12px 0 4px; }
+  #cl-how button { flex:1; }
+  .te-row { margin-bottom:8px; }
+  .te-row label b { float:right; font-weight:600; color:var(--text); }
+  #fa-teeth-box h2 { margin-top:14px; }
+  #fa-teeth-box .check { margin-top:6px; }
+  #fa-teeth-box input[type=color] { margin-left:auto; width:44px; height:26px; padding:0; border:1px solid var(--line); border-radius:6px; background:none; cursor:pointer; }
   .row button { flex:1; }
   button:hover:not(:disabled) { border-color:var(--go); }
   button.on { background:#22377f; border-color:var(--go); }
@@ -86,6 +115,22 @@
 
   /* ---- the frame: a rail with the steps, the open step's panel, the 3D view */
   #rail { width:92px; flex:none; background:#0a0f1f; border-right:1px solid var(--line); display:flex; flex-direction:column; overflow-y:auto; scrollbar-width:none; }
+  #blender { margin:auto 8px 10px; flex:none; position:relative; display:flex; flex-direction:column; align-items:center; gap:4px; padding:9px 2px 7px; font-size:11.5px; line-height:1.15; color:var(--dim);
+             background:transparent; border:1px solid transparent; border-radius:10px; }
+  #blender svg { width:27px; height:22px; }
+  #blender:hover, #blender[aria-expanded=true] { background:var(--field); color:var(--text); border-color:transparent; }
+  #blender::after { content:""; position:absolute; right:14px; top:5px; width:9px; height:9px; border-radius:50%; border:2px solid #0a0f1f; background:#6b7690; }
+  #blender[data-is=ok]::after { background:var(--ok); } #blender[data-is=other]::after { background:#ffb648; } #blender[data-is=no]::after { background:var(--bad); }
+  #blender-card { position:fixed; left:100px; bottom:12px; width:330px; max-width:calc(100vw - 112px); z-index:30; background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:16px; box-shadow:0 18px 50px rgba(0,0,0,.55); font-size:13.5px; line-height:1.5; }
+  #blender-card h2 { margin:0 0 6px; font-size:15px; display:flex; align-items:center; gap:9px; }
+  #blender-card h2::before { content:""; flex:none; width:11px; height:11px; border-radius:50%; background:#6b7690; }
+  #blender-card[data-is=ok] h2::before { background:var(--ok); } #blender-card[data-is=other] h2::before { background:#ffb648; } #blender-card[data-is=no] h2::before { background:var(--bad); }
+  #blender-card p { margin:0 0 10px; }
+  #blender-card small { display:block; color:var(--dim); overflow-wrap:anywhere; }
+  #blender-card a { color:#8fb0ff; }
+  #blender-card a.dl { color:#06150e; margin-bottom:10px; }
+  #blender-card input { width:100%; box-sizing:border-box; margin:4px 0 8px; padding:8px 10px; border-radius:8px; border:1px solid var(--line); background:var(--field); color:var(--text); font:inherit; }
+  #blender-card .row { margin-top:10px; }
   #logo { display:flex; justify-content:center; padding:14px 0 8px; flex:none; }
   #logo svg { width:34px; height:34px; }
   #side { width:316px; padding:0; gap:0; overflow:hidden; background:var(--panel); }
@@ -192,9 +237,22 @@
   <nav id="rail" aria-label="Steps">
     <div id="logo"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M62 12a40 40 0 1 0 26 56A32 32 0 0 1 62 12z" fill="#eef1f7"/><circle cx="78" cy="30" r="7" fill="#3a66ff"/></svg></div>
     <div class="tabs" id="tabs">
-      <button data-tab="body">Body</button><button data-tab="head">Head</button><button data-tab="hand_left">Left hand</button><button data-tab="hand_right">Right hand</button><button data-tab="colour">Skin colour</button><button data-tab="blink">Blink</button><button data-tab="skeleton">Skeleton</button><button data-tab="pose">Pose</button><button data-tab="clothes">Clothes</button><button data-tab="download">Download</button>
+      <button data-tab="body">Body</button><button data-tab="head">Head</button><button data-tab="hand_left">Left hand</button><button data-tab="hand_right">Right hand</button><button data-tab="colour">Skin colour</button><button data-tab="blink">Blink</button><button data-tab="face">Expressions</button><button data-tab="skeleton">Skeleton</button><button data-tab="pose">Pose</button><button data-tab="clothes">Clothes</button><button data-tab="download">Download</button>
     </div>
+    <button id="blender" type="button" aria-expanded="false" aria-controls="blender-card" title="Is Blender ready?"><svg viewBox="0 0 200 162.05" fill="currentColor" aria-hidden="true"><path d="M61.1 104.56c.05 2.6.88 7.66 2.12 11.61a61.27 61.27 0 0 0 13.24 22.92 68.39 68.39 0 0 0 23.17 16.64 74.46 74.46 0 0 0 30.42 6.32 74.52 74.52 0 0 0 30.4-6.42 68.87 68.87 0 0 0 23.15-16.7 61.79 61.79 0 0 0 13.23-22.97 58.06 58.06 0 0 0 2.07-25.55 59.18 59.18 0 0 0-8.44-23.1 64.45 64.45 0 0 0-15.4-16.98h.02L112.76 2.46l-.16-.12c-4.09-3.14-10.96-3.13-15.46.02-4.55 3.18-5.07 8.44-1.02 11.75l-.02.02 26 21.14-79.23.08h-.1c-6.55.01-12.85 4.3-14.1 9.74-1.27 5.53 3.17 10.11 9.98 10.14v.02l40.15-.07-71.66 55-.27.2c-6.76 5.18-8.94 13.78-4.69 19.23 4.32 5.54 13.51 5.55 20.34.03l39.1-32s-.56 4.32-.52 6.91zm100.49 14.47c-8.06 8.2-19.34 12.86-31.54 12.89-12.23.02-23.5-4.6-31.57-12.79-3.93-4-6.83-8.59-8.61-13.48a35.57 35.57 0 0 1 2.34-29.25 39.1 39.1 0 0 1 9.58-11.4 44.68 44.68 0 0 1 28.24-9.85 44.59 44.59 0 0 1 28.24 9.77 38.94 38.94 0 0 1 9.58 11.36 35.58 35.58 0 0 1 4.33 14.18 35.1 35.1 0 0 1-1.98 15.05 37.7 37.7 0 0 1-8.61 13.52zm-57.6-27.91a23.55 23.55 0 0 1 8.55-16.68 28.45 28.45 0 0 1 18.39-6.57 28.5 28.5 0 0 1 18.38 6.57 23.57 23.57 0 0 1 8.55 16.67c.37 6.83-2.37 13.19-7.2 17.9a28.18 28.18 0 0 1-19.73 7.79c-7.83 0-14.84-3-19.75-7.8a23.13 23.13 0 0 1-7.19-17.88z"/></svg><span>Blender</span></button>
   </nav>
+  <div id="blender-card" class="hide" role="dialog" aria-labelledby="bc-title">
+    <h2 id="bc-title">Looking for Blender…</h2>
+    <p id="bc-text"></p>
+    <div id="bc-get" class="hide">
+      <a class="dl" href="https://download.blender.org/release/Blender5.0/blender-5.0.1-windows-x64.msi">Get Blender 5.0.1 (free, 361 MB)</a>
+      <label for="bc-path">Is it installed somewhere else? Paste the path of blender.exe</label>
+      <input id="bc-path" type="text" spellcheck="false" placeholder="D:\Blender\blender.exe">
+    </div>
+    <small id="bc-where"></small>
+    <div class="row"><button id="bc-again">Check again</button><button id="bc-close" class="quiet">Close</button></div>
+    <small style="margin-top:10px">The studio uses Blender in the background. It is a free program by the <a href="https://www.blender.org" target="_blank" rel="noopener">Blender Foundation</a>, not part of this tool.</small>
+  </div>
   <div id="side">
     <div id="top"><h1>Moonlit Studio</h1><button id="start-over" data-i="trash" title="Empty the project and begin again">Start over</button></div>
     <div id="pc-note" class="hide"><span id="pc-text"></span> <button id="pc-ok">OK</button></div>
@@ -245,6 +303,11 @@
       <div class="note">Bend the body into the pose you need (for example the pose of the clothes you will bring). Nothing is cut or changed: you can always go back.</div>
       <div class="note" id="pose-note"></div>
       <div id="pose-tools" class="hide">
+        <h2>Ready-made poses</h2>
+        <div class="poses" id="pose-basic"></div>
+        <h2>Poses to test the clothes</h2>
+        <div class="poses" id="pose-test"></div>
+        <h2>Turn one joint</h2>
         <div class="note good" id="pose-name">Click a joint (a dot) to turn it.</div>
         <label class="check" style="margin-top:8px"><input type="checkbox" id="pose-mirror" checked> Turn the same joint on the other side too</label>
         <label class="check" style="margin-top:4px"><input type="checkbox" id="pose-dots" checked> Show the joints</label>
@@ -262,8 +325,17 @@
         <div class="row" style="margin-top:10px"><button id="cl-move" class="on">Move</button><button id="cl-turn">Turn</button><button id="cl-size">Size</button></div>
         <button id="cl-auto" style="margin-top:8px">Auto place (finish the placing for me)</button>
         <button id="cl-pose" style="margin-top:8px">Bend the body into the clothes' pose</button>
+        <div class="tabs" id="cl-how" role="radiogroup" aria-label="How the clothes fit"><button data-how="normal" role="radio">Normal</button><button data-how="tight" role="radio">Tight</button></div>
+        <small id="cl-how-note"></small>
+        <div class="tabs hide" id="cl-where" role="radiogroup" aria-label="Over or under the other clothes"><button data-where="over" role="radio">Over the others</button><button data-where="under" role="radio">Under the others</button></div>
         <button id="cl-fit" class="main" style="margin-top:8px">Fit the clothes on the body</button>
         <button id="cl-reset" class="quiet" style="margin-top:8px">Reset the placing</button>
+      </div>
+      <div class="box hide" id="cl-worn">
+        <h2>What the character wears</h2>
+        <div id="cl-list"></div>
+        <small id="cl-list-note"></small>
+        <button id="cl-off" class="quiet" style="margin-top:8px">Take all off</button>
       </div>
       <div class="box hide" id="cover-box">
         <h2>Cover spots where skin shows</h2>
@@ -273,9 +345,87 @@
         <button id="cv-undo" class="quiet" style="margin-top:8px" disabled>Undo the last cover</button>
         <small>Turn the brush on and paint over each spot where skin shows through the clothes, then press Cover. The character stands at rest while the brush is on; the right mouse button turns the view.</small>
       </div>
-      <div class="row hide" id="cl-off-row" style="margin-top:8px"><button id="cl-last" class="quiet">Take off the last piece</button><button id="cl-off" class="quiet">Take all off</button></div>
     </div>
 
+    <div class="panel hide" id="tab-face">
+      <div class="note" id="fa-about">Gives the character expressions and a mouth that opens, with teeth, gums and a tongue. They come from a real face model by Google (GNM) and are fitted onto this face by themselves.</div>
+      <div class="note" id="face-note"></div>
+      <div id="fa-play-box" class="hide">
+        <div id="fa-all"><button id="fa-none" data-face="none">Normal</button><button id="fa-Smile" data-face="Smile">Smile</button><button id="fa-BigSmile" data-face="BigSmile">Big smile</button><button id="fa-Sad" data-face="Sad">Sad</button><button id="fa-Angry" data-face="Angry">Angry</button><button id="fa-Surprised" data-face="Surprised">Surprised</button><button id="fa-MouthOpen" data-face="MouthOpen">Mouth open</button><button id="fa-TongueOut" data-face="TongueOut">Tongue</button><button id="fa-Wink_L" data-face="Wink_L">Wink left</button><button id="fa-Wink_R" data-face="Wink_R">Wink right</button></div>
+        <label>Try it, from weak to strong (only a look)</label><input type="range" id="fa-strong" min="0" max="100" value="100">
+        <div id="fa-close-box"><label>Close the eyes</label><input type="range" id="fa-close" min="0" max="100" value="0"></div>
+        <div id="fa-parts" class="hide">
+          <div style="margin-bottom:8px"><b>How much each part moves in <span id="fa-which"></span></b></div>
+          <div class="fa-part" data-part="brows"><label>Brows <b></b></label><div><span class="fa-side">L</span><input type="range" id="fa-brows-l" min="0" max="200" value="100"></div><div class="fa-right hide"><span class="fa-side">R</span><input type="range" id="fa-brows-r" min="0" max="200" value="100"></div></div>
+          <div class="fa-part" data-part="eyes"><label>Eyelids <b></b></label><div><span class="fa-side">L</span><input type="range" id="fa-eyes-l" min="0" max="200" value="100"></div><div class="fa-right hide"><span class="fa-side">R</span><input type="range" id="fa-eyes-r" min="0" max="200" value="100"></div></div>
+          <div class="fa-part" data-part="cheeks"><label>Cheeks and nose <b></b></label><div><span class="fa-side">L</span><input type="range" id="fa-cheeks-l" min="0" max="200" value="100"></div><div class="fa-right hide"><span class="fa-side">R</span><input type="range" id="fa-cheeks-r" min="0" max="200" value="100"></div></div>
+          <div class="fa-part" data-part="mouth"><label>Lips <b></b></label><div><span class="fa-side">L</span><input type="range" id="fa-mouth-l" min="0" max="200" value="100"></div><div class="fa-right hide"><span class="fa-side">R</span><input type="range" id="fa-mouth-r" min="0" max="200" value="100"></div></div>
+          <div class="fa-part" data-part="jaw"><label>Jaw <b></b></label><div><span class="fa-side">L</span><input type="range" id="fa-jaw-l" min="0" max="200" value="100"></div></div>
+          <div class="fa-part" data-part="tongue"><label>Tongue <b></b></label><div><span class="fa-side">L</span><input type="range" id="fa-tongue-l" min="0" max="200" value="100"></div></div>
+          <label class="check" id="fa-two-row"><input type="checkbox" id="fa-two"> Left and right side by themselves (L is the character's left)</label>
+          <div class="row" style="margin-top:8px"><button id="fa-normal" class="quiet">Back to 100%</button></div>
+          <small>These are kept, and the downloads get them too.</small>
+        </div>
+        <button id="fa-teeth" style="margin-top:8px;width:100%">Teeth and tongue</button>
+        <div class="row" style="margin-top:8px"><button id="fa-edit" class="quiet">Move the face points</button><button id="fa-remove" class="quiet">Take them off</button></div>
+        <small>Every download has them from now on, each as its own shape with the name of the button (morph targets in Unreal, blend shapes in other tools).</small>
+      </div>
+      <div id="fa-teeth-box" class="hide">
+        <div id="te-see"><button data-see="none">Closed</button><button data-see="BigSmile">Big smile</button><button data-see="MouthOpen">Mouth open</button><button data-see="TongueOut">Tongue</button></div>
+        <h2>Teeth</h2>
+        <div id="te-styles"></div>
+        <small>Press Human again for other human teeth.</small>
+        <div class="tabs" id="te-which"><button data-which="all">All teeth</button><button data-which="one">One tooth</button></div>
+        <div id="te-all">
+            <div class="te-row" data-group="all" data-key="length"><label>Length <b></b></label><input type="range" id="te-all-length" min="40" max="220" step="1" value="100"></div>
+            <div class="te-row" data-group="all" data-key="width"><label>Width (less makes gaps) <b></b></label><input type="range" id="te-all-width" min="50" max="115" step="1" value="100"></div>
+            <div class="te-row" data-group="all" data-key="edge"><label>Edge: flat or pointed <b></b></label><input type="range" id="te-all-edge" min="-100" max="100" step="1" value="0"></div>
+            <div class="te-row" data-group="all" data-key="front"><label>The two front teeth <b></b></label><input type="range" id="te-all-front" min="60" max="180" step="1" value="100"></div>
+            <div class="te-row" data-group="all" data-key="fangs"><label>Fangs at the top <b></b></label><input type="range" id="te-all-fangs" min="0" max="100" step="1" value="0"></div>
+            <div class="te-row" data-group="all" data-key="tusks"><label>Tusks at the bottom <b></b></label><input type="range" id="te-all-tusks" min="0" max="100" step="1" value="0"></div>
+            <div class="te-row" data-group="all" data-key="crooked"><label>Crooked <b></b></label><input type="range" id="te-all-crooked" min="0" max="100" step="1" value="0"></div>
+            <div class="te-row" data-group="all" data-key="many"><label>Teeth in a row (fewer are bigger) <b></b></label><input type="range" id="te-all-many" min="4" max="16" step="2" value="16"></div>
+            <label class="check"><input type="checkbox" id="te-upper"> Upper teeth</label>
+            <label class="check"><input type="checkbox" id="te-lower"> Lower teeth</label>
+            <label class="check">Colour of the teeth <input type="color" id="te-c-teeth"></label>
+        </div>
+        <div id="te-one" class="hide">
+          <div class="note" id="te-name"></div>
+          <div id="te-one-box">
+            <div class="te-row" data-group="one" data-key="length"><label>Length <b></b></label><input type="range" id="te-one-length" min="30" max="250" step="1" value="100"></div>
+            <div class="te-row" data-group="one" data-key="width"><label>Width <b></b></label><input type="range" id="te-one-width" min="40" max="150" step="1" value="100"></div>
+            <div class="te-row" data-group="one" data-key="edge"><label>Edge: flat or pointed <b></b></label><input type="range" id="te-one-edge" min="-100" max="100" step="1" value="0"></div>
+            <div class="te-row" data-group="one" data-key="lean"><label>Lean to the side <b></b></label><input type="range" id="te-one-lean" min="-100" max="100" step="1" value="0"></div>
+            <div class="te-row" data-group="one" data-key="turn"><label>Turn <b></b></label><input type="range" id="te-one-turn" min="-100" max="100" step="1" value="0"></div>
+            <div class="te-row" data-group="one" data-key="out"><label>Back or forward <b></b></label><input type="range" id="te-one-out" min="-100" max="100" step="1" value="0"></div>
+            <label class="check"><input type="checkbox" id="te-both" checked> The same tooth on the other side too</label>
+            <label class="check"><input type="checkbox" id="te-gone"> Take this tooth out</label>
+            <label class="check"><input type="checkbox" id="te-painted"> Another colour <input type="color" id="te-c-other"></label>
+          </div>
+        </div>
+        <h2>Gums and tongue</h2>
+        <div>
+            <div class="te-row" data-group="tongue" data-key="length"><label>Length <b></b></label><input type="range" id="te-tongue-length" min="50" max="250" step="1" value="100"></div>
+            <div class="te-row" data-group="tongue" data-key="width"><label>Width <b></b></label><input type="range" id="te-tongue-width" min="50" max="120" step="1" value="100"></div>
+            <div class="te-row" data-group="tongue" data-key="thick"><label>Thickness <b></b></label><input type="range" id="te-tongue-thick" min="50" max="140" step="1" value="100"></div>
+            <div class="te-row" data-group="tongue" data-key="point"><label>Pointed <b></b></label><input type="range" id="te-tongue-point" min="0" max="100" step="1" value="0"></div>
+            <div class="te-row" data-group="tongue" data-key="fork"><label>Split like a snake <b></b></label><input type="range" id="te-tongue-fork" min="0" max="100" step="1" value="0"></div>
+            <div class="te-row" data-group="tongue" data-key="curl"><label>Tip down or up <b></b></label><input type="range" id="te-tongue-curl" min="-100" max="100" step="1" value="0"></div>
+            <label class="check">Colour of the tongue <input type="color" id="te-c-tongue"></label>
+            <label class="check">Colour of the gums <input type="color" id="te-c-gums"></label>
+        </div>
+        <div class="row" style="margin-top:10px"><button id="te-reset" class="quiet">Start over</button><button id="te-done" class="main">Done</button></div>
+        <small>Everything is kept at once, and the downloads get it too.</small>
+      </div>
+      <div id="fa-edit-box" class="hide">
+        <div class="note" id="fa-point">Point at a dot to see what it is.</div>
+        <small>For a cartoon or a creature: drag every dot that is in the wrong place. The blue dots are a guess by the studio. The ones you moved turn yellow and stay where you put them. Then press Make again.</small>
+        <label class="check" style="margin-top:8px"><input type="checkbox" id="fa-mirror" checked> Move the same point on the other side too</label>
+        <button id="fa-guess" class="quiet" style="margin:8px 0;width:100%">Forget my points and guess again</button>
+      </div>
+      <button id="fa-make" class="main">Make the expressions</button>
+      <button id="fa-back" class="quiet hide" style="margin-top:8px;width:100%">Back without changes</button>
+    </div>
     <div class="panel hide" id="tab-blink">
       <div class="note">Gives the character a blink. Each eye has two lines: a blue one along the upper lid and an orange one along the lower lid. When the eye closes, the blue line comes down onto the orange one. Both are proposed for you. Every line has points: drag a point to where it should be. The points at the two corners belong to both lines.</div>
       <div class="note" id="blink-note"></div>
@@ -285,8 +435,11 @@
       </div>
       <div id="bl-edit-box" class="hide">
         <div id="bl-check"></div>
+        <label class="check" style="margin:8px 0"><input type="checkbox" id="bl-real" checked> New eyes</label>
+        <small style="margin-top:0">On: round eyes that can look around, and lashes that move with the lid. Off: the old blink, which bends the face itself.</small>
         <button id="bl-make" class="main">Make the blink</button>
         <div class="row" style="margin-top:8px"><button id="bl-find" class="quiet">Find the eyes again</button><button id="bl-mirror-l" class="quiet" title="Copy the left eye's lines to the right eye">Left to right</button><button id="bl-mirror-r" class="quiet" title="Copy the right eye's lines to the left eye">Right to left</button></div>
+        <button id="bl-guide" class="quiet" style="margin-top:8px;width:100%">How to do it, with pictures</button>
         <button id="bl-rest" class="quiet" style="margin-top:8px;width:100%">Put every point on the face</button>
         <small>Click a point to get its arrows. Red: sideways. Green: up and down. Blue: forward and back. Or drag the point itself: it follows the mouse from any side you look. The middle mouse button turns the view.</small>
         <small>The coloured band shows the skin that will move. Green: good. Yellow: tight. Red: wrong spot. The pink line is the edge of the eyebrow.</small>
@@ -294,9 +447,11 @@
       </div>
       <div id="bl-play-box" class="hide">
         <label>Close the eyes</label><input type="range" id="bl-close" min="0" max="100" value="0">
+        <div id="bl-gaze-box"><label>Look left and right</label><input type="range" id="bl-gaze" min="-100" max="100" value="0"></div>
         <div class="row" style="margin-top:8px"><button id="bl-blink">Blink</button><label class="check"><input type="checkbox" id="bl-loop"> Keep blinking</label></div>
         <div class="row" style="margin-top:8px"><button id="bl-change" class="quiet">Change the lines</button><button id="bl-remove" class="quiet">Take the blink off</button></div>
         <small>The blink is in every download from now on, as two shapes: EyeBlink_L and EyeBlink_R (morph targets in Unreal, blend shapes in other tools).</small>
+        <small id="bl-bones">The character with a skeleton also gets two bones, eye_l and eye_r: turn them to make the eyes look around.</small>
       </div>
       <button id="bl-undo" class="quiet" style="margin-top:8px" disabled>Undo</button>
     </div>
@@ -304,6 +459,8 @@
     <div class="panel hide" id="tab-download">
       <div class="note">The finished character: the body, its skeleton and the clothes it wears, standing at rest.</div>
       <div class="note" id="download-note"></div>
+      <label class="check hide" id="cut-row" style="margin:10px 0"><input type="checkbox" id="cut-hidden"> Take away what is hidden under the clothes</label>
+      <small id="cut-note" class="hide" style="display:block;margin-bottom:8px">The skin under the clothes is left out of the file, so it can never come through when the character moves. Best for games. Your project here keeps everything.</small>
       <a class="dl hide" id="get-glb" href="/files/character.glb">Download as GLB</a>
       <button id="get-fbx" class="hide">Download as FBX (for Unreal and other tools)</button>
       <a class="dl hide" id="get-body" href="/files/body/model.glb?download=character.glb">Download the body only, without a skeleton (GLB)</a>
@@ -468,7 +625,7 @@ renderer.setAnimationLoop(() => { orbit.update(); renderer.render(scene, camera)
 // ---------------------------------------------------------------- state
 const loader = new GLTFLoader();
 const PARTS = ["head", "hand_left", "hand_right"];          // each has its own tab, its own model and its own placing
-const NAMES = { body: "body", head: "head", hand_left: "left hand", hand_right: "right hand", colour: "skin colour", blink: "blink", skeleton: "skeleton", pose: "pose", clothes: "clothes", download: "download" };
+const NAMES = { body: "body", head: "head", hand_left: "left hand", hand_right: "right hand", colour: "skin colour", blink: "blink", face: "expressions", skeleton: "skeleton", pose: "pose", clothes: "clothes", download: "download" };
 const model = { body: null, head: null, hand_left: null, hand_right: null, joined: null };   // what is in the scene
 const info = { body: null, head: null, hand_left: null, hand_right: null };                  // what the server measured (Blender axes, Z up)
 // each part hangs in two groups: "holder" puts the part's own anchor (and mirrors it), "root" is what the user moves;
@@ -497,7 +654,15 @@ const ICONS = {
   body: '<circle cx="12" cy="4.5" r="2.5"/><path d="M12 7v7M5 10c4-2 10-2 14 0M9 21l1-7h4l1 7"/>', head: '<path d="M7 10a5 5 0 0 1 10 0c0 4-2.5 7-5 7s-5-3-5-7zM10 17v4M14 17v4"/>',
   hand_left: '<path d="M8 13V6.5a1.5 1.5 0 0 1 3 0V11M11 11V4.5a1.5 1.5 0 0 1 3 0V11M14 11V6a1.5 1.5 0 0 1 3 0v8c0 4-2 7-5.500 7S7 19 5.500 16L4 13a1.500 1.500 0 0 1 2.600-1.300L8 13.500"/>',
   hand_right: '<g transform="matrix(-1 0 0 1 24 0)"><path d="M8 13V6.5a1.5 1.5 0 0 1 3 0V11M11 11V4.5a1.5 1.5 0 0 1 3 0V11M14 11V6a1.5 1.5 0 0 1 3 0v8c0 4-2 7-5.500 7S7 19 5.500 16L4 13a1.500 1.500 0 0 1 2.600-1.300L8 13.500"/></g>',
-  colour: '<path d="M12 3s6 6.500 6 11a6 6 0 0 1-12 0c0-4.500 6-11 6-11z"/><path d="M9.500 14.500a2.500 2.500 0 0 0 2.500 2.500"/>', blink: '<path d="M2.500 12S6 6 12 6s9.500 6 9.500 6-3.500 6-9.500 6-9.500-6-9.500-6z"/><circle cx="12" cy="12" r="2.800"/>',
+  bigsmile: '<circle cx="12" cy="12" r="9"/><path d="M7.500 13h9a4.500 4.500 0 0 1-9 0z"/><path d="M9 9v.5M15 9v.5"/>',
+  angry: '<circle cx="12" cy="12" r="9"/><path d="M8.500 16.500c1-1.300 2.200-1.800 3.500-1.800s2.500.5 3.500 1.800M7.500 8l3 1.500M16.500 8l-3 1.500M9.500 11v.5M14.500 11v.5"/>',
+  surprised: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="15.500" r="2"/><path d="M9 10v.5M15 10v.5M7.500 7.300l2-.8M16.500 7.300l-2-.8"/>',
+  mouth: '<circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="14.500" rx="3" ry="3.500"/><path d="M9 8.500v.5M15 8.500v.5"/>',
+  tongue: '<circle cx="12" cy="12" r="9"/><path d="M8 13.500h8M10 13.500v2.500a2 2 0 0 0 4 0v-2.500M9 9v.5M15 9v.5"/>',
+  wink: '<circle cx="12" cy="12" r="9"/><path d="M8 14.500c1.200 1.800 2.600 2.500 4 2.500s2.800-.7 4-2.500M9 9v.5M13.500 9.500h3"/>',
+  winkr: '<circle cx="12" cy="12" r="9"/><path d="M8 14.500c1.200 1.800 2.600 2.500 4 2.500s2.800-.7 4-2.500M15 9v.5M7.500 9.500h3"/>',
+  teeth: '<path d="M7.500 3.500c1.800 0 2.800 1 4.500 1s2.700-1 4.500-1c2.300 0 3.500 2 3.500 4.500 0 4-2 5-2.500 8.500-.3 2-.7 4-2 4-2 0-1.200-6-3.500-6s-1.500 6-3.500 6c-1.300 0-1.700-2-2-4C6 13 4 12 4 8c0-2.500 1.200-4.500 3.500-4.500z"/>',
+  colour: '<path d="M12 3s6 6.500 6 11a6 6 0 0 1-12 0c0-4.500 6-11 6-11z"/><path d="M9.500 14.500a2.500 2.500 0 0 0 2.500 2.500"/>', face: '<circle cx="12" cy="12" r="9"/><path d="M8 14.500c1.200 1.800 2.600 2.500 4 2.500s2.800-.700 4-2.500M9 9.500v.500M15 9.500v.500"/>', sad: '<circle cx="12" cy="12" r="9"/><path d="M8 17c1.200-1.800 2.600-2.500 4-2.500s2.800.700 4 2.500M9 9.500v.500M15 9.500v.500"/>', blink: '<path d="M2.500 12S6 6 12 6s9.500 6 9.500 6-3.500 6-9.500 6-9.500-6-9.500-6z"/><circle cx="12" cy="12" r="2.800"/>',
   skeleton: '<path d="M8 8l8 8"/><path d="M8 8a2.300 2.300 0 1 0-3.500-1A2.300 2.300 0 1 0 7 10M16 16a2.300 2.300 0 1 0 3.500 1A2.300 2.300 0 1 0 17 14"/>',
   pose: '<circle cx="13" cy="4.500" r="2"/><path d="M12.500 8l-1.500 6 4 3v4M11 14l-4 6M12.500 8L7 10.500M12.500 8l5 3 3-3"/>', clothes: '<path d="M8.500 3.500L3 7l2 4 2.500-1V20h9V10L19 11l2-4-5.500-3.500c-1 2-6 2-7 0z"/>',
   download: '<path d="M12 3v12M7 10.500l5 5 5-5M4 20h16"/>', upload: '<path d="M12 16V4M7 8.500l5-5 5 5M4 15v5h16v-5"/>', move: '<path d="M12 3v18M3 12h18M9.500 5.500L12 3l2.500 2.500M9.500 18.500L12 21l2.500-2.500M5.500 9.500L3 12l2.500 2.500M18.500 9.500L21 12l-2.500 2.500"/>',
@@ -511,9 +676,9 @@ const ICONS = {
 };
 for (const [id, name] of Object.entries({ "drop-body": "upload", "drop-part": "upload", "drop-clothes": "upload", "bs-apply": "size", "bs-reset": "undo", "download-body": "download", "fbx-body": "download", "apply-colour": "colour", "undo-colour": "undo",
   "find-bones": "skeleton", "pose-one": "undo", "pose-all": "undo", "cl-move": "move", "cl-turn": "turn", "cl-size": "size", "cl-auto": "wand", "cl-pose": "pose", "cl-fit": "clothes", "cl-reset": "undo", "cv-brush": "brush", "cv-erase": "erase", "cv-clear": "trash",
-  "cv-go": "check", "cv-undo": "undo", "cl-last": "undo", "cl-off": "trash", "bl-look": "zoom", "bl-look-r": "blink", "bl-look-l": "blink", "bl-make": "blink", "bl-find": "search", "bl-mirror-l": "mirror", "bl-mirror-r": "mirror", "bl-blink": "blink", "bl-change": "move",
+  "cv-go": "check", "cv-undo": "undo", "cl-off": "trash", "bl-look": "zoom", "bl-look-r": "blink", "bl-look-l": "blink", "bl-make": "blink", "bl-find": "search", "bl-mirror-l": "mirror", "bl-mirror-r": "mirror", "bl-blink": "blink", "bl-change": "move",
   "bl-remove": "trash", "bl-undo": "undo", "get-glb": "download", "get-fbx": "download", "get-body": "download", "get-body-fbx": "download", "mode-move": "move", "mode-turn": "turn", "auto": "wand", "match-hand": "mirror", "join": "join", "keep": "check", "edit": "undo",
-  "bl-rest": "wand", "kn-neck": "knife", "kn-arm-l": "knife", "kn-arm-r": "knife", "smooth": "smooth", "brush": "brush", "erase": "erase", "clearpaint": "trash", "melt": "smooth", "undo-join": "undo", "download": "download", "fbx-joined": "download", "kn-on": "knife", "kn-move": "move", "kn-turn": "turn", "kn-flip": "flip", "kn-cut": "knife", "kn-undo": "undo" })) $(id).dataset.i = name;
+  "bl-rest": "wand", "fa-make": "face", "fa-none": "undo", "fa-Smile": "face", "fa-BigSmile": "bigsmile", "fa-Sad": "sad", "fa-Angry": "angry", "fa-Surprised": "surprised", "fa-MouthOpen": "mouth", "fa-TongueOut": "tongue", "fa-Wink_L": "wink", "fa-Wink_R": "winkr", "fa-edit": "move", "fa-teeth": "teeth", "te-reset": "undo", "te-done": "check", "fa-remove": "trash", "fa-back": "undo", "fa-normal": "undo", "fa-guess": "wand", "kn-neck": "knife", "kn-arm-l": "knife", "kn-arm-r": "knife", "smooth": "smooth", "brush": "brush", "erase": "erase", "clearpaint": "trash", "melt": "smooth", "undo-join": "undo", "download": "download", "fbx-joined": "download", "kn-on": "knife", "kn-move": "move", "kn-turn": "turn", "kn-flip": "flip", "kn-cut": "knife", "kn-undo": "undo" })) $(id).dataset.i = name;
 for (const b of $("tabs").children) b.dataset.i = b.dataset.tab;
 for (const a of document.querySelectorAll("a.dl")) a.dataset.i = "download";
 function drawIcons() {
@@ -542,6 +707,25 @@ setInterval(() => {
 function say(text, bad) {
   $("status").innerHTML = text ? `<div class="msg ${bad ? "bad" : ""}">${text}</div>` : "";
 }
+// the studio is a program of its own. When it was closed, the page says so and waits until it is back
+const ask = window.fetch.bind(window);
+let waiting = false;
+window.fetch = async (...a) => {
+  try { return await ask(...a); } catch (e) {
+    if (String(a[0]).startsWith("/progress")) throw e;
+    waitForStudio();
+    throw new Error("The studio program was closed. Start Moonlit Studio again and keep this page open: what you placed is still here.");
+  }
+};
+async function waitForStudio() {
+  if (waiting) return;
+  waiting = true;
+  while (waiting) {
+    await new Promise(r => setTimeout(r, 2000));
+    try { waiting = !(await ask("/progress")).ok; } catch (e) {}
+  }
+  if (!busy) say("The studio is running again. Press the same button once more.");
+}
 function setBusy(on) {
   busy = on;
   $("join").disabled = on || !placing();
@@ -549,7 +733,7 @@ function setBusy(on) {
   $("melt").disabled = on || !paint.length;
   for (const b of $("tabs").children) b.disabled = on;
   drawFoot();
-  for (const id of ["start-over", "get-fbx", "fbx-body", "get-body-fbx", "fbx-joined", "cl-auto", "cl-pose", "cl-fit", "cl-reset", "cl-last", "cl-off"]) $(id).disabled = on;
+  for (const id of ["start-over", "get-fbx", "fbx-body", "get-body-fbx", "fbx-joined", "cl-auto", "cl-pose", "cl-fit", "cl-reset", "cl-off"]) $(id).disabled = on;
   view.classList.toggle("busy", on);
 }
 async function withProgress(label, work) {
@@ -740,13 +924,14 @@ function refresh(look) {
   for (const b of $("tabs").children) {
     const t = b.dataset.tab;
     b.classList.toggle("on", t === tab);
-    b.classList.toggle("kept", kept.has(t) || (t === "body" && !!model.body) || (t === "skeleton" && !!bones) || (t === "clothes" && clothPieces > 0) || (t === "blink" && !!(blink && blink.made)));
+    b.classList.toggle("kept", kept.has(t) || (t === "body" && !!model.body) || (t === "skeleton" && !!bones) || (t === "clothes" && clothPieces > 0) || (t === "blink" && !!(blink && blink.made)) || (t === "face" && !!(face && face.made)));
     b.textContent = cap(NAMES[t]);
   }
   $("tab-body").classList.toggle("hide", tab !== "body");
   $("tab-part").classList.toggle("hide", !isPart(tab));
   $("tab-colour").classList.toggle("hide", tab !== "colour");
   $("tab-blink").classList.toggle("hide", tab !== "blink");
+  $("tab-face").classList.toggle("hide", tab !== "face");
   if (tab === "colour") drawColour();
   $("tab-skeleton").classList.toggle("hide", tab !== "skeleton");
   drawSkeletonTab();
@@ -792,6 +977,7 @@ function refresh(look) {
   drawPoseTab();
   drawClothesTab();
   drawBlinkTab();
+  drawFaceTab();
   drawHelp();
   if (on) gizmo.attach(r.root); else if (gizmo.object !== handle && !(gizmo.object && (gizmo.object.isBone || gizmo.object.userData.clothes))) gizmo.detach();
   hideOldHead();
@@ -809,6 +995,7 @@ function hint() {
     : tab === "skeleton" ? (!model.body ? "Load the body first, in the Body step." : bones ? "Click a joint (a dot) to move it. Turn the view to check it from the side too." : "Press Find the skeleton.")
     : tab === "blink" ? (!model.body ? "Load the body first, in the Body step." : blink && blink.made && !blinkEditing ? "The blink is made. Try it with the slider or the Blink button."
                         : "Drag the points so the blue line follows the upper lid and the orange line the lower lid, then press Make the blink.")
+    : tab === "face" ? (!model.body ? "Load the body first, in the Body step." : teethOn ? "Press a style, or move the sliders. Click a tooth to change only that one." : faceMouth ? "Drag every dot that is in the wrong place, then press Make again. The right mouse button moves the view." : face && face.made ? "Press an expression to see it on the face." : "Press Make the expressions. The face is found by itself.")
     : tab === "colour" ? (model.body ? "Pick the skin colour for the whole character, then press Apply." : "Load the body first, in the Body step.")
     : tab === "body" ? (model.body ? "The body with the parts joined so far. Open a part's step to add it." : "Drop a body model on the left.")
     : kept.has(tab) ? `The ${NAMES[tab]} is already on the body.`
@@ -835,6 +1022,7 @@ async function openTab(name) {
   show(true);
   if (tab === "colour" && model.body && skins === null) lookColours();
   if (tab === "blink") openBlink();
+  if (tab === "face") openFace();
   if (tab === "pose" || tab === "clothes" || tab === "download") openPose();
 }
 for (const b of $("tabs").children) b.onclick = () => openTab(b.dataset.tab);
@@ -1414,11 +1602,13 @@ const HELP = {
     '<circle cx="80" cy="40" r="20" fill="#e0a070"/><path d="M60 36c0-30 40-30 40 0-8-12-32-12-40 0z" fill="#5a3a2a"/><g stroke="#15171c" stroke-width="2"><circle cx="35" cy="95" r="12" fill="#f0c8a8"/><circle cx="65" cy="95" r="12" fill="#d99a70"/><circle cx="95" cy="95" r="12" fill="#a0653f"/><circle cx="125" cy="95" r="12" fill="#5c3822"/></g>'],
   blink: ["The blink", "Drag the points, or click one and use its arrows: the blue line goes on the upper lid, the orange line on the lower lid.",
     '<path d="M30 62c20-30 80-30 100 0-20 22-80 22-100 0z" fill="#f4f4f4"/><circle cx="80" cy="60" r="15" fill="#7a5a30"/><circle cx="80" cy="60" r="7" fill="#111"/><path d="M30 62c20-30 80-30 100 0" stroke="#4da3ff" stroke-width="4" fill="none"/><path d="M30 62c20 22 80 22 100 0" stroke="#ff9f43" stroke-width="4" fill="none"/><g fill="#4da3ff"><circle cx="53" cy="44" r="5"/><circle cx="80" cy="39" r="5"/><circle cx="107" cy="44" r="5"/></g><g fill="#ff9f43"><circle cx="53" cy="75" r="5"/><circle cx="80" cy="79" r="5"/><circle cx="107" cy="75" r="5"/></g><g fill="#ffd34d"><circle cx="30" cy="62" r="5"/><circle cx="130" cy="62" r="5"/></g><path d="M80 18v20m-6-7 6 7 6-7" stroke="#4da3ff" stroke-width="3" fill="none"/>'],
+  face: ["The expressions", "Press Make the expressions, then press one to see it. The sliders below make each part of the face move less or more. On a cartoon face, put the face points right first.",
+    '<circle cx="48" cy="62" r="30" fill="#e0a070"/><path d="M34 70c8 12 20 12 28 0" stroke="#5a2a22" stroke-width="4" fill="none" stroke-linecap="round"/><circle cx="38" cy="55" r="3.500" fill="#222"/><circle cx="58" cy="55" r="3.500" fill="#222"/><circle cx="114" cy="62" r="30" fill="#e0a070"/><path d="M100 80c8-11 20-11 28 0" stroke="#5a2a22" stroke-width="4" fill="none" stroke-linecap="round"/><circle cx="104" cy="58" r="3.500" fill="#222"/><circle cx="124" cy="58" r="3.500" fill="#222"/><path d="M98 50l10-5M130 50l-10-5" stroke="#5a3a2a" stroke-width="3" stroke-linecap="round"/>'],
   skeleton: ["The skeleton", "Press Find the skeleton. If a joint is in the wrong place, click it and move it.",
     '<path d="M80 26v48M52 44h56M80 74l-16 34M80 74l16 34M52 44l-10 30M108 44l10 30" stroke="#3a4150" stroke-width="7" stroke-linecap="round" fill="none"/><g fill="#3d8bfd"><circle cx="80" cy="18" r="7"/><circle cx="80" cy="44" r="4"/><circle cx="52" cy="44" r="4"/><circle cx="108" cy="44" r="4"/><circle cx="42" cy="74" r="4"/><circle cx="118" cy="74" r="4"/><circle cx="80" cy="74" r="4"/><circle cx="64" cy="108" r="4"/><circle cx="96" cy="108" r="4"/></g>'],
   pose: ["The pose", "Click a joint and turn it with the rings to bend the body.",
     '<path d="M80 26v48M52 44h56M80 74l-16 34M80 74l16 34M52 44l-10 30M108 44l24-18" stroke="#3a4150" stroke-width="7" stroke-linecap="round" fill="none"/><circle cx="80" cy="18" r="7" fill="#3a4150"/><circle cx="108" cy="44" r="5" fill="#3d8bfd"/><path d="M126 50a20 20 0 0 0-6-24" stroke="#ffd34d" stroke-width="3" fill="none"/><path d="M116 30l4-5 5 5" stroke="#ffd34d" stroke-width="3" fill="none"/>'],
-  clothes: ["The clothes", "Load a piece of clothing and press Fit. Paint over a spot where skin shows through, then press Cover.",
+  clothes: ["The clothes", "Load a piece of clothing and press Fit. A new piece goes over the others; Put on top changes that. Paint over a spot where skin shows through, then press Cover.",
     HELP_BODY + '<path d="M62 50l-20 8-5 26h13l3-14v52h54V70l3 14h13l-5-26-20-8c-4 6-32 6-36 0z" fill="#3d8bfd" opacity=".85"/>'],
   download: ["Download", "Take the finished character as FBX (Unreal, Unity, Blender) or GLB.",
     '<path d="M80 22v48m-16-16 16 16 16-16" stroke="#39b980" stroke-width="6" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M40 82v18h80V82" stroke="#3a4150" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round"/>'],
@@ -1622,6 +1812,12 @@ function blinkValue(v) {
     for (const name of ["EyeBlink_L", "EyeBlink_R"]) if (name in o.morphTargetDictionary) o.morphTargetInfluences[o.morphTargetDictionary[name]] = v;
   });
 }
+function blinkGaze(v) {
+  // the two eyeballs turn together: v from -1 (to the left side of the view) to 1
+  if (blinkHead) for (const name of ["Eye_L", "Eye_R"]) { const eye = blinkHead.getObjectByName(name); if (eye) eye.rotation.y = v * 0.42; }
+}
+$("bl-gaze").oninput = () => blinkGaze($("bl-gaze").value / 100);
+$("bl-guide").onclick = () => window.open("/guide/blink", "_blank");
 function drawBlinkTab() {
   const on = tab === "blink", made = !!(blink && blink.made), playing = on && made && !blinkEditing && !!blinkHead;
   blinkGroup.visible = on && !playing && !!blinkEyes;
@@ -1632,6 +1828,8 @@ function drawBlinkTab() {
   $("bl-edit-box").classList.toggle("hide", playing || !blinkEyes);
   $("bl-look-box").classList.toggle("hide", !blinkEyes);
   $("bl-play-box").classList.toggle("hide", !playing);
+  const real = !!(blink && blink.real);
+  $("bl-gaze-box").classList.toggle("hide", !real); $("bl-bones").classList.toggle("hide", !real);
   const past = blinkGroup.visible && blinkPast.length, left = past || undoLeft.blink || 0;
   $("bl-undo").disabled = busy || !(left > 0);
   $("bl-undo").textContent = (past ? "Undo the last move" : "Undo") + (left > 1 ? ` (${left} left)` : "");
@@ -1658,12 +1856,13 @@ async function blinkShow() {
   // what the server holds is shown: the outline, and the blinking head when a blink is made
   if (blinkHead) { scene.remove(blinkHead); dispose(blinkHead); blinkHead = null; }
   if (blink) blinkTake(blink.eyes); else { blinkEyes = null; }
+  if (blink && "real" in blink) $("bl-real").checked = !!blink.real;
   blinkEditing = !(blink && blink.made);
   if (blink && blink.made) {
     try {
       blinkHead = await withProgress("Showing the blink", () => loadGlb(modelUrl("/files/blink.glb")));
       scene.add(blinkHead);
-      $("bl-close").value = 0;
+      $("bl-close").value = 0; $("bl-gaze").value = 0;
     } catch (e) { blinkEditing = true; }
   }
   show(false);
@@ -1677,7 +1876,7 @@ async function openBlink() {
     if (!blink) await blinkJob("Looking for the eyes", { find: true });
     if (blink && blink.made && blink.stale && blink.eyes.L.top && blink.eyes.R.top) {    // the skin colour was changed after the blink was made
       if (blinkHead) { scene.remove(blinkHead); dispose(blinkHead); blinkHead = null; }      // it still has the old colour
-      await blinkJob("Making the blink in the new skin colour", { eyes: blink.eyes });
+      await blinkJob("Making the blink in the new skin colour", { eyes: blink.eyes, real: !!blink.real });
     }
     await blinkShow();
     if (blinkEditing) await blinkGuides();
@@ -1699,7 +1898,7 @@ $("bl-make").onclick = async () => {
   if (busy || !blinkEyes) return;
   const one = e => ({ top: blinkCurve(e.top).getPoints(32).map(fromPage), bottom: blinkCurve(e.bottom).getPoints(32).map(fromPage) });
   try {
-    await blinkJob("Making the blink", { eyes: { L: one(blinkEyes.L), R: one(blinkEyes.R) } });
+    await blinkJob("Making the blink", { eyes: { L: one(blinkEyes.L), R: one(blinkEyes.R) }, real: $("bl-real").checked });
     await blinkShow();
     say("The blink is made. Try it with the slider or the Blink button.");
     blinkOnce();
@@ -1861,6 +2060,505 @@ for (const name of ["pointerup", "pointercancel"]) renderer.domElement.addEventL
   blinkDrag = null; orbit.enabled = true;
   drawOutline(); drawBlinkTab();
 });
+
+// ---------------------------------------------------------------- the expressions tab (smile, sad, angry ..., and a mouth that opens)
+let face = null;                   // what the server holds: { made, mouth, eyes, found } (the model's own axes, Z up)
+let faceHead = null;               // the head that plays them
+let faceMouth = null;              // the points of the face while they are being moved (five of the mouth, and the "spots"), as page points
+let faceMoved = new Set();         // the ones the user put somewhere
+let faceMix = {};                  // how strong every part of the face moves: { expression: { part: [left, right] } }, 1 = as it was made
+let faceDrag = null;               // the point being dragged: { dot, plane, offset }
+const faceDots = new THREE.Group(); faceDots.visible = false; scene.add(faceDots);
+let faceNow = {}, faceName = "none";     // how much of every expression is on the face, and the one that was pressed
+function facePieces() {
+  // the head holds single pieces (the jaw, the inner brows ...); every expression is a mix of them, left and right by themselves
+  const much = {};
+  for (const n of (face && face.names) || []) if (faceNow[n]) for (const [part, pieces] of Object.entries(face.recipe[n])) {
+    let [l, r] = (faceMix[n] && faceMix[n][part]) || [1, 1];
+    if (n === "Wink_L") r = 0;
+    if (n === "Wink_R") l = 0;
+    for (const [piece, v] of Object.entries(pieces)) {
+      const m = much[piece] || (much[piece] = [0, 0]);
+      m[0] += faceNow[n] * v * l; m[1] += faceNow[n] * v * r;
+    }
+  }
+  return much;
+}
+function faceSliders() {
+  if (!faceHead || !face) return;
+  const much = facePieces();
+  for (const side of ["L", "R"]) {                    // (a wink closes its own eye)
+    const v = Math.max($("fa-close").value / 100, faceNow["Wink_" + side] || 0);
+    much["EyeBlink_" + side] = [v, v];
+  }
+  faceHead.traverse(o => {
+    if (o.morphTargetDictionary) for (const [n, i] of Object.entries(o.morphTargetDictionary)) {
+      const [l, r] = much[n] || [0, 0];
+      o.morphTargetInfluences[i] = l;
+      if (o.userData.faceRight) o.userData.faceRight[i] = r;
+    }
+  });
+}
+function faceLeft(o) {
+  const P = o.geometry.attributes.position, left = new Float32Array(P.count), v = new THREE.Vector3();
+  for (let i = 0; i < P.count; i++) {
+    const t = Math.min(Math.max((fromPage(o.localToWorld(v.fromBufferAttribute(P, i)))[0] - face.middle) / (0.6 * face.wide) + 0.5, 0), 1);
+    left[i] = t * t * (3 - 2 * t);
+  }
+  o.geometry.setAttribute("faceLeft", new THREE.BufferAttribute(left, 1));
+}
+function faceReady(head) {
+  // the left and the right half of the face move by their own amounts (as faces.left_share in the downloads)
+  head.updateMatrixWorld(true);
+  head.traverse(o => {
+    if (!o.isMesh || !o.morphTargetInfluences) return;
+    faceLeft(o);
+    const right = o.userData.faceRight = new Float32Array(o.morphTargetInfluences.length);
+    o.material = o.material.clone();
+    o.material.onBeforeCompile = shader => {
+      shader.uniforms.faceRight = { value: right };
+      shader.vertexShader = shader.vertexShader.replace("#include <morphtarget_pars_vertex>", `#include <morphtarget_pars_vertex>
+        attribute float faceLeft;
+        uniform float faceRight[MORPHTARGETS_COUNT];`).replace("#include <morphtarget_vertex>", `
+        for (int i = 0; i < MORPHTARGETS_COUNT; i++) {
+          float much = mix(faceRight[i], morphTargetInfluences[i], faceLeft);
+          if (much != 0.0) transformed += getMorph(gl_VertexID, i, 0).xyz * much;
+        }`);
+    };
+  });
+  return head;
+}
+const faceSided = part => part !== "jaw" && part !== "tongue";
+function drawFaceParts() {
+  const recipe = face && face.recipe && face.recipe[faceName], wink = faceName.startsWith("Wink_");
+  $("fa-parts").classList.toggle("hide", !recipe);
+  if (!recipe) return;
+  $("fa-which").textContent = $("fa-" + faceName).textContent;
+  $("fa-two-row").classList.toggle("hide", wink || !Object.keys(recipe).some(faceSided));
+  const two = $("fa-two").checked && !wink;
+  $("fa-parts").classList.toggle("two", two);
+  for (const row of $("fa-parts").querySelectorAll(".fa-part")) {
+    const k = row.dataset.part, [l, r] = (faceMix[faceName] && faceMix[faceName][k]) || [1, 1];
+    row.classList.toggle("hide", !(k in recipe));
+    $(`fa-${k}-l`).value = Math.round((faceName === "Wink_R" ? r : l) * 100);
+    const right = $(`fa-${k}-r`);
+    if (right) { right.value = Math.round(r * 100); row.querySelector(".fa-right").classList.toggle("hide", !two); }
+    const a = Math.round(l * 100), b = Math.round(r * 100);
+    row.querySelector("b").textContent = a === b || wink ? (faceName === "Wink_R" ? b : a) + "%" : `${a}% / ${b}%`;
+  }
+}
+let faceSaving = 0;
+function faceKeep() {
+  clearTimeout(faceSaving);
+  faceSaving = setTimeout(async () => {
+    try {
+      const answer = await (await fetch("/face", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mix: faceMix }) })).json();
+      if (!answer.ok) throw new Error(answer.error);
+    } catch (e) { say(e.message || String(e), true); }
+  }, 250);
+}
+for (const row of $("fa-parts").querySelectorAll(".fa-part")) for (const side of ["l", "r"]) {
+  const k = row.dataset.part, slider = $(`fa-${k}-${side}`);
+  if (slider) slider.oninput = () => {
+    const now = (faceMix[faceName] && faceMix[faceName][k]) || [1, 1], v = slider.value / 100;
+    const both = faceName.startsWith("Wink_") || !$("fa-two").checked || !faceSided(k);
+    (faceMix[faceName] || (faceMix[faceName] = {}))[k] = both ? [v, v] : side === "l" ? [v, now[1]] : [now[0], v];
+    if (faceGoal || !faceNow[faceName]) {              // the change is only seen while the expression is on the face
+      faceGoal = null; if (!+$("fa-strong").value) $("fa-strong").value = 100;
+      faceNow = { [faceName]: $("fa-strong").value / 100 };
+    }
+    drawFaceParts(); faceSliders(); faceKeep();
+  };
+}
+$("fa-two").onchange = drawFaceParts;
+$("fa-normal").onclick = () => { delete faceMix[faceName]; drawFaceParts(); faceSliders(); faceKeep(); };
+let faceGoal = null;               // the buttons change the face softly: { from, to, start }
+function faceGo(name) {
+  faceName = name;
+  faceGoal = { from: { ...faceNow }, to: { [name]: $("fa-strong").value / 100 }, start: performance.now() };
+  for (const b of $("fa-all").children) b.classList.toggle("on", b.dataset.face === name);
+  drawFaceParts();
+}
+for (const b of $("fa-all").children) b.onclick = () => faceGo(b.dataset.face);
+$("fa-strong").oninput = () => { faceGoal = null; faceNow = { [faceName]: $("fa-strong").value / 100 }; faceSliders(); };
+$("fa-close").oninput = faceSliders;
+(function faceTick() {
+  requestAnimationFrame(faceTick);
+  if (!faceGoal) return;
+  const t = Math.min(1, (performance.now() - faceGoal.start) / 450), s = t * t * (3 - 2 * t);
+  faceNow = {};
+  for (const n of (face && face.names) || []) faceNow[n] = (faceGoal.from[n] || 0) * (1 - s) + (faceGoal.to[n] || 0) * s;
+  if (t === 1) faceGoal = null;
+  faceSliders();
+})();
+// ---- the teeth and the tongue: the studio works out their shape (blender/teeth.py) while a slider moves, the page shows them
+let teethOn = false, teethWhich = "all", teethPick = null;      // the panel, and the tooth that was clicked ("UL3": upper row, the character's left, third from the middle)
+let teethMesh = null, teethLook = null, teethFacts = null;      // what is shown, what the user chose, the styles and the usual colours
+let teethParts = [], teethGums = null, teethBlue = false;
+const TEETH_STYLES = { Human: "Human", Child: "Child", Bunny: "Bunny", Cartoon: "Cartoon", Vampire: "Vampire", Monster: "Monster", Orc: "Orc", Old: "Old", None: "No teeth" };
+const unpack = (text, Kind) => new Kind(Uint8Array.from(atob(text), c => c.charCodeAt(0)).buffer);
+function pagePoints(a) {            // (the model's axes to the page's, see toPage)
+  for (let i = 0; i < a.length; i += 3) { const y = a[i + 1]; a[i + 1] = a[i + 2]; a[i + 2] = -y; }
+  return a;
+}
+function teethPicture(ramps) {
+  const wide = 256, band = 8, many = ramps.length, px = new Uint8Array(wide * band * many * 4);
+  ramps.forEach((ramp, kind) => {
+    for (let x = 0; x < wide; x++) {
+      const t = x / (wide - 1), j = Math.min(Math.max(ramp.findIndex(p => p[0] >= t), 1), ramp.length - 1), [a, A] = ramp[j - 1], [b, B] = ramp[j], f = Math.min(Math.max((t - a) / (b - a), 0), 1);
+      for (let y = 0; y < band; y++) px.set([0, 1, 2].map(k => Math.round(255 * (A[k] + (B[k] - A[k]) * f))).concat(255), (((many - 1 - kind) * band + y) * wide + x) * 4);
+    }
+  });
+  const map = new THREE.DataTexture(px, wide, band * many);
+  map.colorSpace = THREE.SRGBColorSpace; map.minFilter = map.magFilter = THREE.LinearFilter; map.needsUpdate = true;
+  return map;
+}
+function teethShow(t) {
+  const points = pagePoints(unpack(t.points, Float32Array)), deep = unpack(t.deep, Float32Array), count = deep.length, g = new THREE.BufferGeometry();
+  const uv = new Float32Array(count * 2);
+  for (let i = 0; i < count; i++) { uv[2 * i] = Math.min(Math.max(deep[i], .004), .996); uv[2 * i + 1] = 1 - (t.kind[i] + .5) / t.colours.length; }
+  g.setAttribute("position", new THREE.BufferAttribute(points, 3));
+  g.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+  g.setAttribute("color", new THREE.BufferAttribute(new Float32Array(count * 3).fill(1), 3));
+  g.setIndex(new THREE.BufferAttribute(unpack(t.faces, Uint32Array), 1));
+  g.morphTargetsRelative = true;
+  g.morphAttributes.position = Object.entries(t.moves).map(([name, v]) => { const a = new THREE.BufferAttribute(pagePoints(unpack(v, Float32Array)), 3); a.name = name; return a; });
+  g.computeVertexNormals();
+  const map = teethPicture(t.colours), mouth = [];
+  faceHead.traverse(o => { if (o.isMesh && o !== teethMesh && o.material.name === "Mouth") mouth.push(o); });
+  if (teethMesh) { teethMesh.geometry.dispose(); teethMesh.geometry = g; teethMesh.material.map.dispose(); teethMesh.material.map = map; }
+  else {
+    teethMesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map, roughness: .38, vertexColors: true }));
+    teethMesh.name = "TeethAndTongue"; teethMesh.frustumCulled = false;
+    faceReady(teethMesh);
+    faceHead.updateMatrixWorld(true);
+    faceHead.attach(teethMesh);
+  }
+  faceLeft(teethMesh);
+  for (const o of mouth) { o.material.map = map; o.material.needsUpdate = true; }
+  // the gum between the teeth makes room: the points of it that have another height now
+  teethGums = teethGums && teethGums.mouth === mouth[0] ? teethGums : { mouth: mouth[0], was: mouth.map(o => o.geometry.attributes.position.array.slice()), at: new Map() };
+  mouth.forEach((o, m) => {
+    const P = o.geometry.attributes.position, was = teethGums.was[m], v = new THREE.Vector3();
+    P.array.set(was);
+    for (const [x, y, z, now] of t.gums) {
+      const key = m + "/" + x + "/" + y + "/" + z;
+      let at = teethGums.at.get(key);
+      if (!at) {
+        const p = o.worldToLocal(toPage(x, y, z)), near = (face.wide * .004) ** 2;
+        at = [];
+        for (let i = 0; i < was.length; i += 3) if ((was[i] - p.x) ** 2 + (was[i + 1] - p.y) ** 2 + (was[i + 2] - p.z) ** 2 < near) at.push(i / 3);
+        teethGums.at.set(key, at);
+      }
+      for (const i of at) { v.fromArray(was, 3 * i); o.localToWorld(v); v.y += now - z; o.worldToLocal(v); P.setXYZ(i, v.x, v.y, v.z); }
+    }
+    P.needsUpdate = true;
+  });
+  teethParts = t.parts;
+  teethColour(); faceSliders();
+}
+function teethColour() {
+  // the tooth that was clicked is blue, until something about it is changed: then its own colour has to be seen
+  if (!teethMesh) return;
+  const c = teethMesh.geometry.attributes.color;
+  c.array.fill(1);
+  if (teethOn && teethBlue && teethWhich === "one") for (const [name, start, count] of teethParts) if (name === teethPick) for (let i = start; i < start + count; i++) c.setXYZ(i, .3, .62, 1);
+  c.needsUpdate = true;
+}
+let teethBusy = false, teethNext = null;
+async function teethSend(look) {
+  // one question at a time: while a slider moves, only the newest one waits
+  if (teethBusy) { teethNext = look; return; }
+  teethBusy = true;
+  const head = faceHead;
+  try {
+    const answer = await (await fetch("/face", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ look }) })).json();
+    if (!answer.ok) throw new Error(answer.error);
+    if (head === faceHead && faceHead) {
+      if (!teethNext) { teethLook = answer.look; face.look = answer.look; }
+      teethFacts = answer;
+      teethShow(answer.teeth);
+      if (!teethNext && teethOn) drawTeeth();
+    }
+  } catch (e) { say(e.message || String(e), true); }
+  teethBusy = false;
+  if (teethNext) { const next = teethNext; teethNext = null; await teethSend(next); }
+}
+async function teethDress() {
+  // the head that was loaded has no teeth and no tongue of its own
+  if (!faceHead || !face.opens) return;
+  teethLook = face.look || {};
+  await teethSend(teethLook);
+}
+const toothOther = n => n[0] + (n[1] === "L" ? "R" : "L") + n[2];
+const toothNames = () => !teethPick ? [] : $("te-both").checked ? [teethPick, toothOther(teethPick)] : [teethPick];
+const teethGroup = g => g === "one" ? (teethPick && (teethLook.one || {})[teethPick]) || {} : teethLook[g] || {};
+function toothWord(n) {
+  const word = ["front tooth", "second tooth", "corner tooth", "fourth tooth", "fifth tooth", "sixth tooth", "seventh tooth", "last tooth"][n[2] - 1];
+  return `The ${word} of the ${n[0] === "U" ? "upper" : "lower"} row, on the character's ${n[1] === "L" ? "left" : "right"}.`;
+}
+function drawTeeth() {
+  if (!teethOn || !teethFacts) return;
+  for (const b of $("te-see").children) b.classList.toggle("on", b.dataset.see === faceName);
+  for (const b of $("te-which").children) b.classList.toggle("on", b.dataset.which === teethWhich);
+  $("te-all").classList.toggle("hide", teethWhich !== "all"); $("te-one").classList.toggle("hide", teethWhich !== "one");
+  for (const row of $("fa-teeth-box").querySelectorAll(".te-row")) {
+    const { group, key } = row.dataset, slider = row.querySelector("input"), v = teethGroup(group)[key] ?? teethFacts.limits[group][key][2];
+    const shown = key === "many" ? v : Math.round(v * 100);
+    if (+slider.value !== shown) slider.value = shown;
+    row.querySelector("b").textContent = key === "many" ? v : shown + "%";
+  }
+  $("te-upper").checked = teethLook.upper !== false; $("te-lower").checked = teethLook.lower !== false;
+  for (const k of ["teeth", "gums", "tongue", "other"]) $("te-c-" + k).value = (teethLook.colours || {})[k] || teethFacts.usual[k];
+  $("te-name").textContent = teethPick ? toothWord(teethPick) : "Click a tooth on the model.";
+  $("te-one-box").classList.toggle("hide", !teethPick);
+  $("te-gone").checked = (teethLook.gone || []).includes(teethPick); $("te-painted").checked = (teethLook.painted || []).includes(teethPick);
+  $("fa-strong").value = 100;
+}
+function teethSee(name) { $("fa-strong").value = 100; faceGo(name); drawTeeth(); }
+function teethChange(change, see) {
+  const look = JSON.parse(JSON.stringify(teethLook || {}));
+  change(look);
+  teethLook = look;
+  // what is being changed has to be in sight
+  if (see === "tongue" ? faceName !== "TongueOut" : see && (faceName === "none" || faceName === "TongueOut")) teethSee(see === "tongue" ? "TongueOut" : see === "lower" ? "MouthOpen" : "BigSmile");
+  teethBlue = false;
+  drawTeeth(); teethColour();
+  teethSend(look);
+}
+for (const [id, name] of Object.entries(TEETH_STYLES)) {
+  const b = document.createElement("button");
+  b.textContent = name; b.dataset.style = id;
+  b.onclick = () => {
+    if (!teethFacts) return;
+    teethPick = null;
+    if (faceName === "none" || faceName === "TongueOut") teethSee("BigSmile");
+    if (id === "Human") { teethSend("human"); return; }
+    teethChange(look => {
+      const style = JSON.parse(JSON.stringify(teethFacts.styles[id])), { tongue, gums } = look.colours || {};
+      const keep = { tongue: look.tongue, colours: { ...(tongue && { tongue }), ...(gums && { gums }), ...style.colours } };
+      for (const k of Object.keys(look)) delete look[k];
+      Object.assign(look, style, keep);
+    });
+  };
+  $("te-styles").append(b);
+}
+for (const row of $("fa-teeth-box").querySelectorAll(".te-row")) row.querySelector("input").oninput = e => {
+  const { group, key } = row.dataset, v = key === "many" ? +e.target.value : e.target.value / 100;
+  if (group === "one" && !teethPick) return;
+  teethChange(look => {
+    if (group !== "one") { (look[group] || (look[group] = {}))[key] = v; return; }
+    look.one = look.one || {};
+    for (const n of toothNames()) (look.one[n] || (look.one[n] = {}))[key] = v;
+  }, group === "tongue" ? "tongue" : key === "tusks" || group === "one" && teethPick[0] === "L" ? "lower" : "teeth");
+};
+for (const k of ["upper", "lower"]) $("te-" + k).onchange = e => teethChange(look => { look[k] = e.target.checked; }, "teeth");
+for (const k of ["gone", "painted"]) $("te-" + k).onchange = e => teethChange(look => {
+  const all = new Set(look[k] || []);
+  for (const n of toothNames()) all[e.target.checked ? "add" : "delete"](n);
+  look[k] = [...all];
+}, "teeth");
+for (const k of ["teeth", "gums", "tongue", "other"]) $("te-c-" + k).oninput = e => teethChange(look => {
+  look.colours = { ...look.colours, [k]: e.target.value };
+  if (k === "other" && teethPick) look.painted = [...new Set([...(look.painted || []), ...toothNames()])];
+}, k === "tongue" ? "tongue" : "teeth");
+for (const b of $("te-see").children) b.onclick = () => teethSee(b.dataset.see);
+for (const b of $("te-which").children) b.onclick = () => { teethWhich = b.dataset.which; if (teethWhich === "one" && (faceName === "none" || faceName === "TongueOut")) teethSee("BigSmile"); drawTeeth(); teethColour(); };
+$("te-reset").onclick = () => { teethPick = null; teethChange(look => { for (const k of Object.keys(look)) delete look[k]; }, "teeth"); };
+$("te-done").onclick = () => { teethOn = false; teethColour(); faceGo("none"); show(false); faceLook(); };
+$("fa-teeth").onclick = () => {
+  if (busy || !faceHead || !teethFacts) return;
+  teethOn = true; teethWhich = "all"; teethPick = null;
+  teethSee("BigSmile"); show(false); teethLookAt();
+};
+function teethLookAt() {
+  // close to the mouth, beside the help card
+  const at = toPage(...face.mouth.middle), view = renderer.domElement, card = helpShown ? $("help").offsetWidth + 14 : 0;
+  const tall = Math.max(face.wide * 3.2, face.wide * 3.4 * view.clientHeight / Math.max(view.clientWidth - card, 200));
+  at.y -= face.wide * .3; at.x += card / 2 * tall / view.clientHeight;
+  lookAt(at, tall / 2 / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)), 0);
+}
+function toothAt(e) {
+  // the tooth under the mouse, unless a lip is in front of it
+  const ray = new THREE.Raycaster(), r = renderer.domElement.getBoundingClientRect();
+  ray.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2), camera);
+  const hit = ray.intersectObject(teethMesh, false)[0];
+  if (!hit) return null;
+  const lips = [];
+  faceHead.traverse(o => { if (o.isMesh && o !== teethMesh && o.material.name !== "Mouth") lips.push(o); });
+  const skin = ray.intersectObjects(lips, false)[0];
+  if (skin && skin.distance < hit.distance - face.wide * .01) return null;
+  const part = teethParts.find(([, start, count]) => hit.face.a >= start && hit.face.a < start + count);
+  return part && part[0] !== "tongue" ? part[0] : null;
+}
+let teethDown = null;
+renderer.domElement.addEventListener("pointerdown", e => { teethDown = teethOn && tab === "face" && teethMesh && e.button === 0 ? [e.clientX, e.clientY] : null; });
+renderer.domElement.addEventListener("pointerup", e => {
+  if (!teethDown || Math.hypot(e.clientX - teethDown[0], e.clientY - teethDown[1]) > 4) return;
+  const name = toothAt(e);
+  if (name) { teethPick = name; teethWhich = "one"; teethBlue = true; drawTeeth(); teethColour(); }
+});
+function drawFaceDots() {
+  for (const o of [...faceDots.children]) { faceDots.remove(o); o.geometry.dispose(); }
+  if (faceMouth) for (const [name, p] of Object.entries(faceMouth)) {
+    const dot = new THREE.Mesh(new THREE.SphereGeometry(blinkPixel() * 6, 16, 12),
+      new THREE.MeshBasicMaterial({ color: faceMoved.has(name) ? 0xffd34d : 0x4da3ff, depthTest: false, transparent: true }));
+    dot.position.copy(p); dot.renderOrder = 21; dot.name = name; faceDots.add(dot);
+  }
+}
+function drawFaceTab() {
+  const on = tab === "face", made = !!(face && face.made), editing = on && !!faceMouth, playing = on && made && !!faceHead && !editing, teeth = playing && teethOn;
+  faceDots.visible = editing;
+  if (faceHead) faceHead.visible = playing;
+  if (playing && model.body) model.body.visible = false;
+  if (!on) return;
+  $("fa-play-box").classList.toggle("hide", !playing || teeth);
+  $("fa-teeth-box").classList.toggle("hide", !teeth); $("fa-about").classList.toggle("hide", teeth);
+  $("fa-teeth").classList.toggle("hide", !(face && face.opens));
+  $("fa-edit-box").classList.toggle("hide", !editing);
+  $("fa-back").classList.toggle("hide", !editing);
+  $("fa-make").classList.toggle("hide", playing);
+  $("fa-make").textContent = editing ? "Make again with these points" : "Make the expressions";
+  $("fa-close-box").classList.toggle("hide", !(blink && blink.made));
+  for (const b of $("fa-all").children) b.classList.toggle("hide", b.dataset.face !== "none" && !(face && face.names || []).includes(b.dataset.face));
+  const note = $("face-note");
+  note.textContent = !model.body ? "Load the body first, in the Body step." : model.joined ? "Keep the join first."
+    : playing ? (face.found === false ? "The mouth could not be seen clearly, so its place is a guess. If the smile looks wrong, press Move the face points."
+      : "✓ The expressions are on the character." + (face.opens ? "" : " Its mouth could not be opened: move the face points of the mouth and try again.") + (blink && blink.made ? "" : " For the two winks, do the Blink step too.")) : "";
+  note.classList.toggle("good", playing && face.found !== false);
+  note.classList.toggle("hide", !note.textContent || teeth);
+}
+function faceLook() {
+  // straight in front of the whole face
+  if (!face || !face.eyes) return;
+  const P = [...["inner", "outer"].flatMap(k => [face.eyes.L[k], face.eyes.R[k]]), ...Object.values(face.mouth)].map(p => toPage(...p));
+  const box = new THREE.Box3().setFromPoints(P), size = box.getSize(new THREE.Vector3()), at = box.getCenter(new THREE.Vector3());
+  // (beside the help card, which lies over the right side of the view)
+  const view = renderer.domElement, card = helpShown ? $("help").offsetWidth + 14 : 0;
+  const tall = Math.max(size.y * 3.4, size.x * 2.1 * view.clientHeight / Math.max(view.clientWidth - card, 200));
+  at.x += card / 2 * tall / view.clientHeight;
+  lookAt(at, tall / 2 / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)), 0);
+}
+async function faceJob(label, body) {
+  const answer = await withProgress(label, async () =>
+    (await fetch("/face", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })).json());
+  if (!answer.ok) throw new Error(answer.error);
+  face = answer.face && answer.face.made ? answer.face : null;
+}
+async function faceShow() {
+  if (faceHead) { scene.remove(faceHead); dispose(faceHead); faceHead = null; }
+  teethOn = false; teethMesh = null; teethPick = null;
+  faceMouth = null; faceNow = {}; faceMix = (face && face.mix) || {}; $("fa-strong").value = 100; $("fa-close").value = 0; faceGo("none");
+  if (face) {
+    faceHead = faceReady(await withProgress("Showing the expressions", () => loadGlb(modelUrl("/files/face.glb"))));
+    scene.add(faceHead);
+    await teethDress();
+  }
+  show(false);
+}
+async function openFace() {
+  if (!model.body || model.joined) return;
+  try {
+    const state = await (await fetch("/state")).json();
+    face = state.face && state.face.made ? state.face : null;
+    blink = state.blink && state.blink.eyes ? state.blink : null;
+    if (face && face.stale) await faceJob("Making the expressions again for the changed character", { make: true, mouth: face.mouth, pins: facePins() });
+    await faceShow();
+    faceLook();
+  } catch (e) { say(e.message || String(e), true); }
+}
+const FACE_NAMES = { right: "the right corner of the mouth", left: "the left corner of the mouth", top: "the top edge of the upper lip", bottom: "the bottom edge of the lower lip",
+  middle: "the middle of the line between the lips", brow_in: "the inner end of the brow", brow_mid: "the middle of the brow", brow_out: "the outer end of the brow", nose: "the tip of the nose",
+  nose_: "the side of the nose", cheek: "the cheek", jaw: "the corner of the jaw", chin: "the chin" };
+const FACE_MOUTH = ["right", "left", "top", "bottom", "middle"];
+const faceWord = n => "This dot goes on " + (FACE_NAMES[n] || FACE_NAMES[n.slice(0, -1)] || FACE_NAMES[n.slice(0, -2)]) + ".";
+const faceOther = n => n === "right" ? "left" : n === "left" ? "right" : /_[LR]$/.test(n) ? n.slice(0, -1) + (n.endsWith("L") ? "R" : "L") : null;
+function facePins() {
+  // the places the user put right, in the model's own axes
+  const pins = {};
+  for (const n of (face && face.pins) || []) if (face.spots && face.spots[n]) pins[n] = face.spots[n];
+  if (faceMouth) for (const n of faceMoved) if (!FACE_MOUTH.includes(n)) pins[n] = fromPage(faceMouth[n]);
+  return pins;
+}
+async function faceMake(body) {
+  if (busy || !model.body || model.joined) return;
+  try {
+    await faceJob("Making the expressions", { make: true, ...body });
+    await faceShow(); faceLook();
+    say("The expressions are made. Press one to see it.");
+    faceGo("Smile");
+  } catch (e) { say(e.message || String(e), true); drawFaceTab(); }
+}
+$("fa-make").onclick = () => faceMake({ mouth: faceMouth && Object.fromEntries(FACE_MOUTH.map(k => [k, fromPage(faceMouth[k])])), pins: facePins() });
+$("fa-guess").onclick = () => faceMake({});
+$("fa-remove").onclick = async () => {
+  if (busy) return;
+  try { await faceJob("Taking the expressions off", { remove: true }); await faceShow(); say("The expressions are off."); }
+  catch (e) { say(e.message || String(e), true); }
+};
+$("fa-edit").onclick = () => {
+  if (busy || !face) return;
+  faceMouth = Object.fromEntries(Object.entries({ ...face.spots, ...face.mouth }).map(([k, p]) => [k, toPage(...p)]));
+  faceMoved = new Set(face.pins || []);
+  $("fa-point").textContent = "Point at a dot to see what it is.";
+  model.body.traverse(o => { if (o.isMesh && !o.geometry.boundsTree) o.geometry.computeBoundsTree(); });
+  show(false); faceLook(); drawFaceDots();
+};
+$("fa-back").onclick = () => { faceMouth = null; show(false); };
+function faceSkin(p, front) {
+  // the skin under this point as it is seen now, so a dot slides over the face; beside the face it stays in the air
+  const eye = new THREE.Raycaster();
+  const q = p.clone().project(camera);
+  if (front) eye.set(p.clone().setZ(p.z + face.wide * 4), new THREE.Vector3(0, 0, -1));       // (the other side of the face may be out of sight)
+  else eye.setFromCamera(new THREE.Vector2(q.x, q.y), camera);
+  eye.firstHitOnly = true;
+  const hit = eye.intersectObject(model.body, true)[0];
+  return hit && hit.point.distanceTo(p) < face.wide * 1.5 ? hit.point : p;
+}
+function faceDotAt(e) {
+  const box = renderer.domElement.getBoundingClientRect();
+  let best = null, near = 18;
+  for (const dot of faceDots.children) {
+    const q = dot.position.clone().project(camera);
+    const far = Math.hypot((q.x + 1) / 2 * box.width + box.left - e.clientX, (1 - q.y) / 2 * box.height + box.top - e.clientY);
+    if (far < near) { near = far; best = dot; }
+  }
+  return best;
+}
+renderer.domElement.addEventListener("pointerdown", e => {
+  if (!faceDots.visible || busy || e.button !== 0) return;
+  const dot = faceDotAt(e);
+  if (!dot) return;
+  e.stopImmediatePropagation();
+  const plane = new THREE.Plane().setFromNormalAndCoplanarPoint(camera.getWorldDirection(new THREE.Vector3()), dot.position);
+  const hit = blinkRay(e).intersectPlane(plane, new THREE.Vector3()) || dot.position;
+  const twin = $("fa-mirror").checked && faceDots.children.find(d => d.name === faceOther(dot.name));
+  faceDrag = { dot, plane, offset: dot.position.clone().sub(hit), from: dot.position.clone(), twin, twinFrom: twin && twin.position.clone(), x: e.clientX, y: e.clientY };
+  orbit.enabled = false;
+  renderer.domElement.setPointerCapture(e.pointerId);
+}, true);
+renderer.domElement.addEventListener("pointermove", e => {
+  if (!faceDrag) {
+    if (faceDots.visible && !busy) {
+      const dot = faceDotAt(e);
+      renderer.domElement.style.cursor = dot ? "grab" : "";
+      if (dot) $("fa-point").textContent = faceWord(dot.name);
+    }
+    return;
+  }
+  if (!faceDrag.moved && Math.hypot(e.clientX - faceDrag.x, e.clientY - faceDrag.y) < 3) return;       // only a click so far
+  faceDrag.moved = true;
+  const hit = blinkRay(e).intersectPlane(faceDrag.plane, new THREE.Vector3());
+  if (!hit) return;
+  const place = (dot, p, front) => {
+    dot.position.copy(faceSkin(p, front)); faceMouth[dot.name].copy(dot.position);
+    faceMoved.add(dot.name); dot.material.color.set(0xffd34d);
+  };
+  const at = hit.add(faceDrag.offset), by = at.clone().sub(faceDrag.from);
+  place(faceDrag.dot, at);
+  if (faceDrag.twin) place(faceDrag.twin, faceDrag.twinFrom.clone().add(new THREE.Vector3(-by.x, by.y, by.z)), true);
+});
+for (const name of ["pointerup", "pointercancel"]) renderer.domElement.addEventListener(name, () => { if (faceDrag) { faceDrag = null; orbit.enabled = true; } });
 
 // ---------------------------------------------------------------- the colour tab (one skin colour for everything)
 let skins = null;                  // the skin colours found on the body as it is now (null: not looked yet)
@@ -2171,6 +2869,7 @@ function drawPoseTab() {
     : !bones ? "Find the skeleton first, in the Skeleton step."
     : posed ? "" : "Getting the body ready to bend…";
   $("pose-note").classList.toggle("hide", !$("pose-note").textContent);
+  for (const b of document.querySelectorAll(".poses button")) b.disabled = busy;
   for (const id of ["pose-all", "pose-one"]) $(id).disabled = busy || (id === "pose-one" && posePick < 0);
 }
 async function openPose() {
@@ -2181,9 +2880,9 @@ async function openPose() {
       clearPosed();
       drawPoseTab();
       const state = await (await fetch("/state")).json();
-      clothPieces = state.clothed || 0;
+      clothPieces = state.clothed || 0; wornList = state.worn || [];
       if (state.pose !== "ready") {
-        clothPieces = 0;
+        clothPieces = 0; wornList = [];
         const answer = await withProgress("Getting the body ready to bend", async () =>
           (await fetch("/pose", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" })).json());
         if (!answer.ok) throw new Error(answer.error);
@@ -2221,6 +2920,85 @@ async function openPose() {
   } catch (e) { say(e.message || String(e), true); drawPoseTab(); }
 }
 $("pose-dots").onchange = drawPoseTab;
+
+// the ready-made poses. Each says where the parts of the LEFT side point (x: out to the side, y: up, z: forward) and the
+// right side is its mirror, unless it has its own ("right"). They are worked out from the character's own joints, so they
+// fit every body. Parts that are not named stay as the character was made; the feet stay flat on the floor.
+const POSES = [
+  { name: "A-pose", arm: [[1, -1, 0], [1, -1, 0]] },
+  { name: "T-pose", arm: [[1, 0, 0], [1, 0, 0]] },
+  { name: "Arms down", arm: [[0.27, -1, 0], [0.2, -1, 0.14]] },
+  { name: "Legs apart", arm: [[1, -1, 0], [1, -1, 0]], leg: [[0.36, -1, 0], [0.36, -1, 0]] },
+  { name: "Arms up", test: 1, arm: [[0.5, 1, 0], [0.3, 1, 0]] },
+  { name: "Arms forward", test: 1, side: 1, arm: [[0.12, 0, 1], [0, 0, 1]] },
+  { name: "Walk", test: 1, side: 1, arm: [[0.25, -1, -0.45], [0.16, -1, 0.1]], leg: [[0.04, -1, 0.42], [0.04, -1, 0.12]],
+    right: { arm: [[0.25, -1, 0.4], [0.1, -0.75, 0.75]], leg: [[0.04, -1, -0.2], [0.04, -1, -0.65]], foot: 28 } },
+  { name: "Run", test: 1, side: 1, lean: 12, arm: [[0.3, -0.75, -0.8], [0.05, -0.55, 0.85]], leg: [[0.04, -0.6, 0.85], [0.04, -1, -0.25]],
+    right: { arm: [[0.3, -0.9, 0.5], [-0.12, 0.55, 0.8]], leg: [[0.04, -1, -0.35], [0.04, -0.35, -0.95]], foot: 55 } },
+  { name: "Squat", test: 1, side: 1, lean: 28, arm: [[0.2, -0.1, 1], [0, 0, 1]], leg: [[0.4, -0.4, 0.9], [0.06, -1, -0.45]] },
+  { name: "Sit", test: 1, side: 1, arm: [[0.25, -1, 0.1], [0.05, -0.45, 0.9]], leg: [[0.12, -0.08, 1], [0.03, -1, 0]] },
+  { name: "Kneel", test: 1, side: 1, arm: [[0.27, -1, 0], [0.2, -1, 0.14]], leg: [[0.1, -1, 0.08], [0.04, -0.12, -1]], foot: 75 },
+  { name: "Bend forward", test: 1, side: 1, lean: 70, arm: [[0.1, -1, 0.1], [0.04, -1, 0.1]] },
+];
+const armBones = ["upperarm", "lowerarm", "hand"], legBones = ["thigh", "calf"];
+function poseTurns(p) {
+  // the turn of every bone, parents first. At rest every bone looks along the world's own directions
+  const world = new Map(), turns = new Map();
+  for (const b of posed.bones) {
+    const up = world.get(b.bone.parent) || new THREE.Quaternion(), q = new THREE.Quaternion(), back = up.clone().invert();
+    const side = /_[lr]$/.test(b.name) ? b.name.slice(-1) : "", part = side ? b.name.slice(0, -2) : b.name;
+    const own = side === "r" && p.right ? { ...p, ...p.right } : p;
+    const aims = armBones.includes(part) && own.arm ? own.arm[Math.min(armBones.indexOf(part), 1)]
+      : legBones.includes(part) && own.leg ? own.leg[legBones.indexOf(part)] : null;
+    if (aims) {
+      const next = { upperarm: "lowerarm", lowerarm: "hand", hand: "middle", thigh: "calf", calf: "foot" }[part];
+      const kid = posed.bones.find(k => k.bone.parent === b.bone && k.name.startsWith(next) && k.name.endsWith("_" + side));
+      if (kid) {
+        const to = new THREE.Vector3(side === "l" ? aims[0] : -aims[0], aims[1], aims[2]).normalize().applyQuaternion(back);
+        q.setFromUnitVectors(kid.bone.position.clone().normalize(), to);
+      }
+    } else if (part === "foot" && own.leg) {
+      q.copy(back).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), THREE.MathUtils.degToRad(own.foot || 0)));
+    } else if (p.lean && /^spine_0[123]$/.test(part)) q.setFromAxisAngle(new THREE.Vector3(1, 0, 0), THREE.MathUtils.degToRad(p.lean / 3));
+    else if (p.lean && (part === "neck_01" || part === "head")) q.setFromAxisAngle(new THREE.Vector3(1, 0, 0), THREE.MathUtils.degToRad(-p.lean / 4));
+    turns.set(b, q);
+    world.set(b.bone, up.clone().multiply(q));
+  }
+  return turns;
+}
+async function takePose(p) {
+  if (!posed || busy) return;
+  const from = posed.bones.map(b => b.bone.quaternion.clone()), turns = poseTurns(p), who = posed, start = performance.now();
+  pickPose(-1);
+  for (let t = 0; t < 1;) {
+    t = document.hidden ? 1 : Math.min(1, (performance.now() - start) / 300);
+    const k = t * t * (3 - 2 * t);
+    who.bones.forEach((b, i) => b.bone.quaternion.copy(from[i]).slerp(turns.get(b), k));
+    if (posed !== who) return;
+    drawPose();
+    if (t < 1) await new Promise(r => requestAnimationFrame(r));
+  }
+  savePose();
+  say(`${p.name}. Click a joint to change it a little, or press Back to the start pose.`);
+}
+function poseIcon(p) {
+  // a small stick figure, drawn from the same directions (seen from the side for poses that go forward)
+  const flat = v => { const l = Math.hypot(...v); return p.side ? [(v[2] + 0.12 * v[0]) / l, -v[1] / l] : [v[0] / l, -v[1] / l]; };
+  const tip = THREE.MathUtils.degToRad(p.side ? p.lean || 0 : 0), hip = [17, 22], neck = [17 + 12 * Math.sin(tip), 22 - 12 * Math.cos(tip)];
+  const limb = (at, dirs, long) => { let d = `M${at[0]} ${at[1]}`, q = at; for (const v of dirs) { const f = flat(v); q = [q[0] + f[0] * long, q[1] + f[1] * long]; d += `L${q[0].toFixed(1)} ${q[1].toFixed(1)}`; } return d; };
+  let d = `M${hip[0]} ${hip[1]}L${neck[0].toFixed(1)} ${neck[1].toFixed(1)}`;
+  for (const s of [1, -1]) {
+    const own = s < 0 && p.right ? { ...p, ...p.right } : p, turn = v => [s * v[0], v[1], v[2]];
+    d += limb([neck[0], neck[1] + 1.5], own.arm.map(turn), 6.5) + limb(hip, (own.leg || [[0.14, -1, 0], [0.14, -1, 0]]).map(turn), 7);
+  }
+  return `<svg viewBox="0 0 34 38" aria-hidden="true"><circle cx="${(neck[0] + 4.2 * Math.sin(tip)).toFixed(1)}" cy="${(neck[1] - 4.2 * Math.cos(tip)).toFixed(1)}" r="3"/><path d="${d}"/></svg>`;
+}
+for (const p of POSES) {
+  const b = document.createElement("button");
+  b.innerHTML = poseIcon(p) + `<span>${p.name}</span>`;
+  b.onclick = () => takePose(p);
+  $(p.test ? "pose-test" : "pose-basic").append(b);
+}
 $("pose-one").onclick = () => {
   if (!posed || posePick < 0) return;
   posed.bones[posePick].bone.quaternion.identity();
@@ -2237,6 +3015,61 @@ $("pose-all").onclick = () => {
 // ---------------------------------------------------------------- the clothes tab (bring clothes, place them, fit them)
 let cloth = null;                  // { root, inner }: the piece waiting to be fitted (root is what the user moves)
 let clothPieces = 0;               // how many pieces the character wears already
+let wornList = [];                 // those pieces, the top one first: { id, name }
+let clothWhere = "over";           // where the next piece goes
+function shine(id) {
+  // lights the piece up in the view while the mouse is on its line, so the user sees which one it is
+  if (!posed) return;
+  posed.scene.traverse(o => {
+    if (!o.isMesh || !o.material.emissive) return;
+    let mine = false;
+    for (let q = o; q && q !== posed.scene; q = q.parent) if (q.name === id) mine = true;
+    if (mine && !o.userData.plain) { o.userData.plain = o.material; o.material = o.material.clone(); o.material.emissive.set(0x2b62ff); o.material.emissiveIntensity = 0.55; o.material.emissiveMap = null; }
+    else if (!mine && o.userData.plain) { o.material.dispose(); o.material = o.userData.plain; o.userData.plain = null; }
+  });
+}
+function drawWorn() {
+  const box = $("cl-list");
+  box.textContent = "";
+  wornList.slice(0, clothPieces).forEach((piece, i) => {
+    const row = document.createElement("div"), name = document.createElement("b");
+    row.className = "piece";
+    name.textContent = piece.name || `Piece ${piece.id.replace("Clothes", "")}`;
+    name.title = name.textContent;
+    row.append(name);
+    if (wornList.length > 1) {
+      if (!i) { const on = document.createElement("em"); on.textContent = "on top"; row.append(on); }
+      else {
+        const up = document.createElement("button");
+        up.textContent = "Put on top"; up.disabled = busy;
+        up.onclick = () => wornJob("Putting it on top", { top: piece.id }, `${name.textContent} is on top now.`);
+        row.append(up);
+      }
+    }
+    const off = document.createElement("button");
+    off.className = "quiet"; off.textContent = "Take off"; off.disabled = busy;
+    off.onclick = () => wornJob("Taking the piece off", { remove: piece.id }, `${name.textContent} is off.`);
+    row.append(off);
+    row.onmouseenter = () => { if (!busy) shine(piece.id); };
+    row.onmouseleave = () => shine(null);
+    box.append(row);
+  });
+  $("cl-list-note").textContent = wornList.length > 1 ? "The first one lies over the others. Hold the mouse on a name to see which piece it is." : "Hold the mouse on the name to see the piece.";
+}
+async function wornJob(label, body, done) {
+  if (busy) return;
+  shine(null);
+  try {
+    const result = await clothJob(label, body);
+    clothPieces = result.pieces; wornList = result.list || []; undoLeft.clothes = 0; drawUndo();
+    const view = { position: camera.position.clone(), target: orbit.target.clone() };
+    clearPosed();
+    await openPose();
+    camera.position.copy(view.position); orbit.target.copy(view.target);
+    say(done);
+  } catch (e) { say(e.message || String(e), true); }
+  drawClothesTab();
+}
 function clearCloth() {
   if (!cloth) return;
   if (gizmo.object === cloth.root) gizmo.detach();
@@ -2247,6 +3080,22 @@ function bonePlace(name) {
   const b = posed && posed.bones.find(x => x.name === name);
   return b ? b.bone.getWorldPosition(new THREE.Vector3()) : null;
 }
+function hasLegs(model, lo, hi) {
+  // trousers have nothing in the middle low down; a long top, a vest or a dress goes all the way across
+  const p = new THREE.Vector3(), wide = hi[0] - lo[0], part = 0.2 * (hi[2] - lo[2]) / 12, middle = (lo[0] + hi[0]) / 2;
+  const crossed = new Set();                // which of twelve slices, from the bottom up, have something in the middle
+  model.updateMatrixWorld(true);
+  model.traverse(o => {
+    if (!o.isMesh) return;
+    const at = o.geometry.attributes.position;
+    for (let i = 0; i < at.count; i++) {
+      p.fromBufferAttribute(at, i).applyMatrix4(o.matrixWorld);
+      const slice = Math.floor((p.y - lo[2]) / part);
+      if (slice < 12 && Math.abs(p.x - middle) < 0.04 * wide) crossed.add(slice);
+    }
+  });
+  return crossed.size <= 6;
+}
 async function showCloth(data) {
   // the piece in the scene, with a first guess of its size and place from its shape
   clearCloth();
@@ -2254,6 +3103,7 @@ async function showCloth(data) {
   const lo = data.low, hi = data.high;
   const mid = new THREE.Vector3((lo[0] + hi[0]) / 2, (lo[2] + hi[2]) / 2, -(lo[1] + hi[1]) / 2);       // the page's axes
   const wide = hi[0] - lo[0], tall = hi[2] - lo[2];
+  const legs = hasLegs(file.scene, lo, hi);
   const root = new THREE.Group();
   root.userData.clothes = true;
   file.scene.position.copy(mid).negate();
@@ -2269,10 +3119,16 @@ async function showCloth(data) {
       const reach = elbow ? armL.distanceTo(elbow) + elbow.distanceTo(handL) : 0.5 * handL.distanceTo(handR);
       size = (armL.distanceTo(armR) + 2 * 0.75 * reach) / wide;
       at.set((armL.x + armR.x) / 2, neck.y - size * tall / 2, chest.z);
+    } else if (tall > 1.05 * wide && !legs) {   // a long top without sleeves: shoulder wide, its top at the neck
+      size = 1.25 * armL.distanceTo(armR) / wide;
+      at.set(chest.x, neck.y - size * tall / 2, chest.z);
     } else if (tall > 1.25 * wide) {          // trousers: from the floor to the hips
       const floor = info.body.low[2];
       size = 1.08 * (hips.y - floor) / tall;
       at.set(hips.x, floor + size * tall / 2, hips.z);
+    } else if (tall > wide && legs) {         // short or very wide trousers: their top at the hips
+      size = 1.35 * armL.distanceTo(armR) / wide;
+      at.set(hips.x, hips.y + 0.04 * (info.body.high[2] - info.body.low[2]) - size * tall / 2, hips.z);
     } else {                                  // a vest, shorts, a skirt: shoulder wide, round the middle
       size = 1.3 * armL.distanceTo(armR) / wide;
       at.set(chest.x, (chest.y + hips.y) / 2, chest.z);
@@ -2301,10 +3157,12 @@ function drawClothesTab() {
   $("clothes-note").classList.toggle("hide", !$("clothes-note").textContent);
   $("drop-clothes").classList.toggle("hide", !ready || !posed);
   $("clothes-tools").classList.toggle("hide", !cloth || !posed);
-  $("cl-off-row").classList.toggle("hide", !clothPieces || !posed);
+  $("cl-worn").classList.toggle("hide", !clothPieces || !posed);
+  $("cl-where").classList.toggle("hide", !clothPieces);
+  drawWorn();
   $("cover-box").classList.toggle("hide", !clothPieces || !posed || !!cloth);
   $("cv-go").disabled = busy || !paint.length;
-  for (const id of ["cl-auto", "cl-pose", "cl-fit", "cl-reset", "cl-last", "cl-off"]) $(id).disabled = busy;
+  for (const id of ["cl-auto", "cl-pose", "cl-fit", "cl-reset", "cl-off"]) $(id).disabled = busy;
   if (cloth && posed && gizmo.object !== cloth.root) { gizmo.attach(cloth.root); clothMode("translate"); }
 }
 async function clothJob(label, body) {
@@ -2324,7 +3182,9 @@ $("cl-auto").onclick = async () => {
   if (!cloth || busy) return;
   try {
     const result = await clothJob("Placing the clothes", { mode: "place", matrix: clothMatrix() });
-    const next = new THREE.Matrix4().fromArray(result.delta).multiply(cloth.root.matrix);
+    const delta = new THREE.Matrix4().fromArray(result.delta), grown = delta.getMaxScaleOnAxis();
+    if (grown < 0.5 || grown > 2) throw new Error("This piece is too far from its place to finish it for you. Put it roughly over the right part of the body with Move and Size, then press Auto place again.");
+    const next = delta.multiply(cloth.root.matrix);
     next.decompose(cloth.root.position, cloth.root.quaternion, cloth.root.scale);
     say("Placed. Check it from the side too, then press Fit.");
   } catch (e) { say(e.message || String(e), true); }
@@ -2345,12 +3205,24 @@ $("cl-pose").onclick = async () => {
   } catch (e) { say(e.message || String(e), true); }
   drawClothesTab();
 };
+let clothHow = "normal";
+function drawHow() {
+  for (const b of $("cl-how").children) { const on = b.dataset.how === clothHow; b.classList.toggle("on", on); b.setAttribute("aria-checked", on); }
+  $("cl-how-note").textContent = clothHow === "tight" ? "For leggings, tops and other tight clothes. The piece takes the shape of the body, also when you did not put it on exactly."
+    : "The piece keeps its own shape. For loose clothes: jackets, wide trousers, loose shirts.";
+}
+for (const b of $("cl-how").children) b.onclick = () => { clothHow = b.dataset.how; drawHow(); };
+drawHow();
+function drawWhere() { for (const b of $("cl-where").children) { const on = b.dataset.where === clothWhere; b.classList.toggle("on", on); b.setAttribute("aria-checked", on); } }
+for (const b of $("cl-where").children) b.onclick = () => { clothWhere = b.dataset.where; drawWhere(); };
+drawWhere();
 $("cl-fit").onclick = async () => {
   if (!cloth || busy) return;
   try {
-    const result = await clothJob("Fitting the clothes", { mode: "fit", matrix: clothMatrix() });
+    const result = await clothJob("Fitting the clothes", { mode: "fit", tight: clothHow === "tight", under: clothPieces > 0 && clothWhere === "under", matrix: clothMatrix() });
     clearCloth();
-    clothPieces = result.pieces; undoLeft.clothes = 0; drawUndo();
+    clothPieces = result.pieces; wornList = result.list || []; undoLeft.clothes = 0; drawUndo();
+    clothWhere = "over"; drawWhere();
     clearPosed();
     await openPose();
     $("notes").innerHTML = result.deep > 0.02 * result.points
@@ -2365,22 +3237,11 @@ $("cl-reset").onclick = async () => {
   drawClothesTab();
   say("The piece is back where it first appeared.");
 };
-$("cl-last").onclick = async () => {
-  if (busy || !clothPieces) return;
-  try {
-    const result = await clothJob("Taking the last piece off", { remove: "last" });
-    clothPieces = result.pieces; undoLeft.clothes = 0; drawUndo();
-    clearPosed();
-    await openPose();
-    say(clothPieces ? "The last piece is off." : "The clothes are off.");
-  } catch (e) { say(e.message || String(e), true); }
-  drawClothesTab();
-};
 $("cl-off").onclick = async () => {
   if (busy || !confirm("Take all the clothes off the body?")) return;
   try {
     await clothJob("Taking the clothes off", { off: true });
-    clothPieces = 0;
+    clothPieces = 0; wornList = [];
     clearPosed();
     await openPose();
     say("The clothes are off.");
@@ -2393,6 +3254,8 @@ function drawDownload() {
   if (tab !== "download") return;
   const ready = !!posed;
   $("get-glb").classList.toggle("hide", !ready);
+  $("cut-row").classList.toggle("hide", !ready || !clothPieces);
+  $("cut-note").classList.toggle("hide", !ready || !clothPieces || !$("cut-hidden").checked);
   $("get-fbx").classList.toggle("hide", !ready);
   $("get-body").classList.toggle("hide", ready || !model.body);
   $("get-body-fbx").classList.toggle("hide", ready || !model.body);
@@ -2401,12 +3264,14 @@ function drawDownload() {
     : !bones ? "This body has no skeleton yet. Find it in the Skeleton step to download a character that can move."
     : "Getting the character ready…";
 }
+const cutHidden = what => what === "character" && clothPieces > 0 && $("cut-hidden").checked;
+$("cut-hidden").onchange = () => drawDownload();
 async function fbxDownload(what) {
   // the server writes the FBX (about half a minute), then the browser downloads it
   if (busy) return;
   try {
     const answer = await withProgress("Writing the FBX", async () =>
-      (await fetch("/export", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ what }) })).json());
+      (await fetch("/export", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ what, cut: cutHidden(what) }) })).json());
     if (!answer.ok) throw new Error(answer.error);
     const link = document.createElement("a");
     link.href = what === "character" ? "/files/character.fbx" : `/files/export/${what}.fbx`;
@@ -2417,18 +3282,19 @@ async function fbxDownload(what) {
 }
 async function blinkGlb(e, what) {
   // a character with a blink: the server puts the blink shapes into the GLB first, then the browser downloads it
-  if (!(blink && blink.made)) return;
+  if (!(blink && blink.made) && !(face && face.made) && !cutHidden(what)) return;
   e.preventDefault();
   if (busy) return;
   try {
     const answer = await withProgress("Writing the GLB", async () =>
-      (await fetch("/export", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ what, format: "glb" }) })).json());
+      (await fetch("/export", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ what, format: "glb", cut: cutHidden(what) }) })).json());
     if (!answer.ok) throw new Error(answer.error);
     const link = document.createElement("a");
     link.href = `/files/export/${what}.glb`;
     link.download = "character.glb";
     document.body.appendChild(link); link.click(); link.remove();
-    say("The GLB is downloading, with the blink in it.");
+    const extra = [blink && blink.made && "blink", face && face.made && "expressions"].filter(Boolean).join(" and the ");
+    say(`The GLB is downloading${extra ? `, with the ${extra} in it` : ""}.`);
   } catch (err) { say(err.message || String(err), true); }
 }
 $("get-glb").addEventListener("click", e => blinkGlb(e, "character"));
@@ -2788,6 +3654,7 @@ async function setDetail(id) {
       if (model.joined) model.joined = swapModel(model.joined, await loadGlb(modelUrl("/files/out/joined.glb")));
       if (cloth) cloth.inner = swapModel(cloth.inner, await loadGlb(modelUrl("/files/clothes/model.glb")));
       if (blinkHead) { blinkHead = swapModel(blinkHead, await loadGlb(modelUrl("/files/blink.glb"))); $("bl-close").value = 0; }
+      if (faceHead) { faceHead = faceReady(swapModel(faceHead, await loadGlb(modelUrl("/files/face.glb")))); teethMesh = null; await teethDress(); }
     });
     localStorage.setItem("studio-detail", detail);
     treeReady = false; proxiesFor = null;
@@ -2822,18 +3689,71 @@ function checkComputer({ memory, disk }) {
 }
 $("pc-ok").onclick = () => { $("pc-note").classList.add("hide"); sessionStorage.setItem("studio-pc", "seen"); };
 
+// ---------------------------------------------------------------- the Blender sign, at the bottom of the steps
+let blenderMissing = false;        // there was none when the page opened
+function drawBlender(is, title, text, where = "", get = false) {
+  // is: "ok", "other" (not the tested version), "no", or "" while looking
+  for (const id of ["blender", "blender-card"]) $(id).dataset.is = is;
+  $("blender").title = title;
+  $("bc-title").textContent = title;
+  $("bc-text").textContent = text;
+  $("bc-where").textContent = where;
+  $("bc-get").classList.toggle("hide", !get);
+}
+async function checkBlender() {
+  $("bc-again").disabled = true;
+  drawBlender("", "Looking for Blender…", "The studio starts it once to see if it works. This takes a few seconds.");
+  try {
+    const b = await (await ask("/blender")).json(), version = b.version.replace(/\.0$/, "");
+    if (!b.found) drawBlender("no", "Blender was not found", "The studio needs it for all the work on the models. Install it, then press Check again.", "", true);
+    else if (!b.works) drawBlender("no", "Blender is there, but it does not start", "Open Blender once by yourself to see what is wrong, or install it again. Then press Check again.", b.path || "", true);
+    else if (!b.tested) drawBlender("other", `Blender ${version} works`, `The studio can use it, but it is tested with Blender ${b.wanted}. If a step fails, install that version next to yours: the studio then picks it by itself.`, b.path || "");
+    else drawBlender("ok", `Blender ${version} is ready`, "The studio found it and started it without a problem. This is the version the studio is tested with.", b.path || "");
+    if (b.works && blenderMissing) location.reload();      // it is there now: open the project
+  } catch (e) {
+    drawBlender("no", "The studio program is not running", "So the page can not ask about Blender. Start Moonlit Studio again (Moonlit Studio.bat), then press Check again.");
+  }
+  $("bc-again").disabled = false;
+}
+function showBlender(on) {
+  $("blender-card").classList.toggle("hide", !on);
+  $("blender").setAttribute("aria-expanded", on);
+}
+$("blender").onclick = () => {
+  const on = $("blender-card").classList.contains("hide");
+  showBlender(on);
+  if (on && !$("bc-again").disabled) checkBlender();
+};
+$("bc-again").onclick = async () => {
+  const path = $("bc-get").classList.contains("hide") ? "" : $("bc-path").value.trim();
+  if (path) {
+    try {
+      const answer = await (await ask("/blender", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path }) })).json();
+      if (!answer.ok) { $("bc-text").textContent = answer.error; return; }
+      $("bc-path").value = "";
+    } catch (e) {}                                         // (the check says what is wrong)
+  }
+  checkBlender();
+};
+$("bc-path").onkeydown = e => { if (e.key === "Enter") $("bc-again").click(); };
+$("bc-close").onclick = () => { showBlender(false); $("blender").focus(); };
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("blender-card").classList.contains("hide")) $("bc-close").click(); });
+document.addEventListener("pointerdown", e => { if (!e.target.closest("#blender-card, #blender")) showBlender(false); });
+
 // ---------------------------------------------------------------- start: pick up the last models
 (async () => {
   loading("Opening your project");
   try {
     const state = await (await fetch("/state")).json();
-    clothPieces = state.clothed || 0;
+    clothPieces = state.clothed || 0; wornList = state.worn || [];
     placingSaved = state.placing || {};
     undoLeft = Object.assign({ join: 0, clothes: 0, cut: {} }, state.undo || {});
     blink = state.blink && state.blink.eyes ? state.blink : null;
+    face = state.face && state.face.made ? state.face : null;
     drawUndo();
     try { library = await (await fetch("/library")).json(); } catch (e) {}
-    if (!state.blender) say("Blender was not found on this computer. Install Blender 5.0, then start the studio again.", true);
+    $("blender").dataset.is = state.blender ? "ok" : "no";
+    if (!state.blender) { blenderMissing = true; say("Blender was not found on this computer. The studio needs it.", true); showBlender(true); checkBlender(); }
     checkComputer(state.pc || {});
     for (const slot of ["body", ...PARTS]) if (state[slot]) { loading("Opening your project", `Loading the ${NAMES[slot]}`); await showSlot(slot, state[slot], true, (state.kept || []).includes(slot) ? "light" : detail); }      // (a part already on the body is not shown any more)
     for (const k of state.kept || []) kept.add(k);

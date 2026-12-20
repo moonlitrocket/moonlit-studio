@@ -18,6 +18,7 @@ from mathutils.bvhtree import BVHTree
 from mathutils.kdtree import KDTree
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import layers
 import studio_lib as L
 
 params_path, out_glb, out_blend = sys.argv[sys.argv.index("--") + 1:][:3]
@@ -74,7 +75,9 @@ L.step("Lifting the cloth over the skin")
 cloth_moved = 0
 cloth_data = []
 for c in cloths:
+    own = layers.home(c)                                   # its own shape, before it was lifted over other clothes
     C, Mc = world(c)
+    before = C.copy()
     wc = painted(C)
     for i in np.where(wc > 0)[0]:
         loc, normal, _, dist = skin_tree.find_nearest(Vector(C[i]))
@@ -85,7 +88,10 @@ for c in cloths:
             C[i] += np.array(normal) * min(GAP - out, 0.02 * height) * wc[i]
             cloth_moved += 1
     back(c, C, Mc)
-    cloth_data.append((C, c))
+    layers.home(c, own + (C - before) @ np.linalg.inv(Mc)[:3, :3].T)
+if len(cloths) > 1 and cloth_moved:
+    layers.arrange(skin, layers.pieces(), True)                  # a lifted lower piece must not come through the upper one
+cloth_data = [(world(c)[0], c) for c in cloths]
 
 L.step("Pressing the skin in under the cloth")
 normals = np.empty(len(S) * 3)

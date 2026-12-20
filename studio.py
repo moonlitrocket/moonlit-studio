@@ -16,6 +16,7 @@
 #   skeleton                                      skeleton.json, pose.json, the bendable model (posed.*), clothes on it (clothed.*)
 
 import ctypes
+import glob
 import hashlib
 import http.client
 import json
@@ -29,6 +30,7 @@ import tempfile
 import threading
 import time
 import webbrowser
+import zlib
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -43,6 +45,8 @@ ctx = threading.local()            # the folder the request works in
 def job_dir():
     return getattr(ctx, "dir", LOCAL_JOB)
 SCRIPTS = os.path.join(HERE, "blender")
+sys.path.append(SCRIPTS)
+import teeth                       # (plain Python: the teeth and the tongue change while a slider moves)
 PORT = 8770
 SLOTS = ("body", "head", "hand_left", "hand_right")
 PARTS = SLOTS[1:]                  # what can be joined onto the body; each has its own tab on the page
@@ -55,6 +59,8 @@ BLENDER_PLACES = [
     "/opt/blender/blender",
     "/usr/bin/blender",
 ]
+BLENDER_TESTED = (5, 0)                                         # the version everything is tested with
+BLENDER_PICK = os.path.join(HERE, "jobs", "blender.json")       # where the user said Blender is
 
 class Turn:
     """One Blender job at a time for the whole server; whoever comes second is told they wait"""
@@ -102,9 +108,47 @@ def write_json(path, data):
 
 
 def blender_exe():
-    for path in BLENDER_PLACES:
+    """The Blender that does the work, or None: the one the user pointed at, the usual places, then any other version"""
+    places = [BLENDER_PLACES[0], str(read_json(BLENDER_PICK, {}).get("path", ""))] + BLENDER_PLACES[1:]
+    for root in (os.environ.get("ProgramFiles"), os.environ.get("ProgramFiles(x86)")):
+        if root:
+            places += sorted(glob.glob(os.path.join(root, "Blender Foundation", "Blender *", "blender.exe")), reverse=True)
+            places.append(os.path.join(root, "Steam", "steamapps", "common", "Blender", "blender.exe"))
+    places += sorted(glob.glob(os.path.join(HERE, "blender-*", "blender.exe")), reverse=True)
+    for path in places:
         if path and os.path.isfile(path):
             return path
+    return None
+
+
+def blender_check():
+    """What the page's Blender sign shows. Blender is really started once, with nothing in it, to see that it works (a few seconds)"""
+    exe = blender_exe()
+    answer = {"found": exe is not None, "works": False, "version": "", "tested": False, "wanted": "%d.%d" % BLENDER_TESTED}
+    if exe is None:
+        return answer
+    answer["path"] = exe
+    try:
+        proc = subprocess.run([exe, "-b", "--factory-startup", "--python-exit-code", "1", "--python-expr",
+                               "import bpy, numpy; print('READY ' + '.'.join(map(str, bpy.app.version)))"],
+                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace", timeout=90)
+        ready = re.search(r"^READY ([\d.]+)", proc.stdout, re.M)
+        if ready:
+            answer.update(works=True, version=ready.group(1), tested=ready.group(1).startswith(answer["wanted"] + "."))
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+    return answer
+
+
+def blender_pick(path):
+    """Keeps the place of Blender the user gave: blender.exe itself, or the folder it is in. Returns what is wrong, or None"""
+    path = os.path.abspath(path.strip().strip('"'))
+    if os.path.isdir(path):
+        path = os.path.join(path, "blender.exe" if os.name == "nt" else "blender")
+    if os.path.basename(path).lower() not in ("blender.exe", "blender") or not os.path.isfile(path):
+        return "There is no blender.exe there. Copy the full path of the file blender.exe."
+    os.makedirs(os.path.dirname(BLENDER_PICK), exist_ok=True)
+    write_json(BLENDER_PICK, {"path": path})
     return None
 
 
@@ -194,7 +238,8 @@ def run_blender(script, args, blend=None, folder=SCRIPTS, plain=False):
     cmd = [exe, "-b"] + ([blend] if blend else ["--factory-startup"]) + ["--python-exit-code", "1", "--python", os.path.join(folder, script), "--"] + args
     result, failed, tail = None, None, []
     with HeavyTurn():
-        proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace")
+        proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace",
+                                env=dict(os.environ, STUDIO_FAST=os.path.join(job_dir(), "fast")))
         for line in proc.stdout:
             line = line.rstrip()
             if line.startswith("STEP "):
@@ -336,9 +381,23 @@ def clothed():
     return int(read_json(os.path.join(folder, "clothed.json"), {}).get("pieces", 0))
 
 
+def worn_list():
+    """The pieces the character wears, the top one first: [{"id": object name, "name": what the user knows it by}]"""
+    count = clothed()
+    known = read_json(os.path.join(job_dir(), "skeleton", "clothed.json"), {}).get("list")
+    if count and isinstance(known, list) and len(known) == count:
+        return known
+    return [{"id": "Clothes%d" % i, "name": ""} for i in range(count, 0, -1)]       # dressed before the layers were there
+
+
 UNDO_STEPS = 5         # how many brush jobs can be taken back, one after the other
 CUT_SLOTS = ("body", "head", "hand_left", "hand_right")
-BLINK_FILES = ("blink.json", "blink_preview.glb")     # the eye outlines (and whether a blink is made), the head that plays it
+BLINK_FILES = ("blink.json", "blink_preview.glb",      # the eye outlines (and whether a blink is made), the head that plays it
+               "blink_parts.blend", "blink_parts.npz")  # the real eyes, their lids and lashes, for the downloads
+FACE_MADE = 4                                                       # goes up when older expressions have to be made again
+FACE_SPOTS = ("brow_in_R", "brow_mid_R", "brow_out_R", "brow_in_L", "brow_mid_L", "brow_out_L", "nose", "nose_R", "nose_L",
+              "cheek_R", "cheek_L", "jaw_R", "jaw_L", "chin")               # faces.SPOTS: places the user can put right
+FACE_FILES = ("face.json", "face_preview.glb", "face_parts.npz", "face_teeth.json")     # the expressions: where the mouth is, the head that plays them, the downloads' part
 
 
 def undo_source(kind):
@@ -412,19 +471,75 @@ def blink_state():
 def blink_forget():
     """The face changed: the eye outlines and the blink belong to the old one"""
     undo_clear("blink")
-    for name in BLINK_FILES:
+    for name in BLINK_FILES + FACE_FILES:
         if os.path.isfile(os.path.join(job_dir(), name)):
             os.remove(os.path.join(job_dir(), name))
 
 
-def blink_eyes():
-    """A file with the eye outlines for export.py when the character has a blink, else None"""
+def blink_args():
+    """What export.py is told when the character has a blink: the eye outlines, and the real eyes when it has them"""
     state = blink_state()
     if not state.get("made"):
-        return None
-    path = os.path.join(job_dir(), "blink_eyes.json")
+        return []
+    path, kept = os.path.join(job_dir(), "blink_eyes.json"), os.path.join(job_dir(), "blink_parts")
     write_json(path, state["eyes"])
-    return path
+    if not state.get("real"):
+        return ["blink=" + path]
+    ready = not state.get("stale") and os.path.isfile(kept + ".blend") and os.path.isfile(kept + ".npz")
+    return ["blink=" + path, "parts=" + (kept if ready else "new")]       # (a new skin colour: they are worked out again)
+
+
+def face_state():
+    """The expressions of the project: {"made", "look" (the teeth and the tongue), "mouth", "eyes", "found", "names", "opens", "spots", "pins", "recipe", "mix" ...}, or {} when there are none"""
+    state = read_json(os.path.join(job_dir(), "face.json"), {})
+    if state.get("made") and state.get("version") != FACE_MADE:
+        state.update(stale=True, moved=True)    # made by an older studio: everything is worked out again
+    return state
+
+
+def face_stale(**more):
+    """The head that plays the expressions shows something old: the page makes them again when its step is opened"""
+    state = face_state()
+    if state.get("made"):
+        state.update(stale=True, **more)
+        write_json(os.path.join(job_dir(), "face.json"), state)
+
+
+def face_args():
+    """What export.py is told when the character has expressions"""
+    state, kept = face_state(), os.path.join(job_dir(), "face_parts.npz")
+    if not state.get("made"):
+        return []
+    mix, look = os.path.join(job_dir(), "face_mix.json"), os.path.join(job_dir(), "face_look.json")
+    write_json(mix, state.get("mix") or {})
+    write_json(look, state.get("look") or {})
+    more = ["mix=" + mix, "look=" + look]
+    if not state.get("moved") and os.path.isfile(kept):
+        return ["face=" + kept] + more
+    path = os.path.join(job_dir(), "face_points.json")          # (the body has another size now: worked out again)
+    write_json(path, {"eyes": state["eyes"], "mouth": state["mouth"], "pins": face_pins(state)})
+    return ["face=" + path] + more
+
+
+measured = {}                                                       # the teeth of the projects in use: {file: (when it was written, what is in it)}
+
+
+def face_teeth(look):
+    """The teeth and the tongue in this shape, for the page. None when this mouth does not open"""
+    path = os.path.join(job_dir(), "face_teeth.json")
+    if not os.path.isfile(path):
+        return None
+    when = os.path.getmtime(path)
+    if measured.get(path, (0,))[0] != when:
+        if len(measured) > 20:
+            measured.clear()
+        measured[path] = (when, read_json(path, {}))
+    return teeth.packed(measured[path][1], look)
+
+
+def face_pins(state):
+    """The places of the face the user put right: {name: point}"""
+    return {k: state["spots"][k] for k in state.get("pins") or [] if k in (state.get("spots") or {})}
 
 
 def colour_changed():
@@ -438,6 +553,33 @@ def colour_changed():
     if state.get("made"):
         state["stale"] = True                   # the page makes the blink again when its step is opened
         write_json(os.path.join(job_dir(), "blink.json"), state)
+    face_stale()
+
+
+def blink_resized(old, factor):
+    """The body was made bigger or smaller: the lines on the eyes and the mouth go along with the face (old: the body's facts before)"""
+    mid = [(old["low"][0] + old["high"][0]) / 2, (old["low"][1] + old["high"][1]) / 2, old["low"][2]]
+
+    def along(x):
+        if isinstance(x, dict):
+            return {k: along(v) for k, v in x.items()}
+        if isinstance(x, list) and len(x) == 3 and all(isinstance(v, (int, float)) for v in x):
+            return [m + (v - m) * f for v, m, f in zip(x, mid, factor)]
+        return [along(v) for v in x] if isinstance(x, list) else x
+
+    state = face_state()
+    if state.get("made"):
+        face_stale(moved=True, eyes=along(state["eyes"]), mouth=along(state["mouth"]), spots=along(state.get("spots") or {}))
+    state = blink_state()
+    if not state:
+        return
+    for part in ("eyes", "guides"):
+        if state.get(part):
+            state[part] = along(state[part])
+    undo_clear("blink")
+    if state.get("made"):
+        state["stale"] = True                   # the page makes the blink again when its step is opened
+    write_json(os.path.join(job_dir(), "blink.json"), state)
 
 
 def parts_cut(before, after):
@@ -614,11 +756,13 @@ class Handler(BaseHTTPRequestHandler):
         elif url.path == "/state":
             state = {slot: slot_state(slot) for slot in SLOTS}
             state.update(clothes=slot_state("clothes"),
-                         joined=joined_part(), kept=kept_parts(), undo={"join": undo_count("join"), "clothes": undo_count("clothes"), "cut": {s: undo_count("cut_" + s) for s in CUT_SLOTS}, "blink": undo_count("blink")}, blink=blink_state(), placing=read_json(os.path.join(job_dir(), "placing.json"), {}), blender=blender_exe() is not None, pc=this_computer(),
-                         skeleton=os.path.isfile(os.path.join(job_dir(), "skeleton", "skeleton.json")), pose=pose_state(), clothed=clothed())
+                         joined=joined_part(), kept=kept_parts(), undo={"join": undo_count("join"), "clothes": undo_count("clothes"), "cut": {s: undo_count("cut_" + s) for s in CUT_SLOTS}, "blink": undo_count("blink")}, blink=blink_state(), face=face_state(), placing=read_json(os.path.join(job_dir(), "placing.json"), {}), blender=blender_exe() is not None, pc=this_computer(),
+                         skeleton=os.path.isfile(os.path.join(job_dir(), "skeleton", "skeleton.json")), pose=pose_state(), clothed=clothed(), worn=worn_list())
             self.send_json(state)
         elif url.path == "/progress":
             self.send_json({"text": progress["text"]})
+        elif url.path == "/blender":
+            self.send_json(blender_check())
         elif url.path == "/files/pose/model.glb":
             view = query.get("view", [""])[0]
             worn = os.path.join(job_dir(), "skeleton", "clothed.glb")
@@ -631,9 +775,14 @@ class Handler(BaseHTTPRequestHandler):
             self.send_file(os.path.join(job_dir(), "export", url.path.rsplit("/", 1)[1]), "application/octet-stream", "character.fbx")
         elif url.path in ("/files/export/body.glb", "/files/export/character.glb"):
             self.send_file(os.path.join(job_dir(), "export", url.path.rsplit("/", 1)[1]), "model/gltf-binary", "character.glb")
+        elif url.path == "/guide/blink":
+            self.send_file(os.path.join(HERE, "guide", "blink.html"), "text/html; charset=utf-8")
         elif url.path == "/files/blink.glb":
             view = query.get("view", [""])[0]
             self.send_file(view_copy(os.path.join(job_dir(), "blink_preview.glb"), view, True), "model/gltf-binary")
+        elif url.path == "/files/face.glb":
+            view = query.get("view", [""])[0]
+            self.send_file(view_copy(os.path.join(job_dir(), "face_preview.glb"), view, True), "model/gltf-binary")
         elif url.path == "/files/character.fbx":
             self.send_file(os.path.join(job_dir(), "skeleton", "character.fbx"), "application/octet-stream", "character.fbx")
         elif url.path == "/library":
@@ -669,7 +818,12 @@ class Handler(BaseHTTPRequestHandler):
             self.close_connection = True
             return
 
-        if url.path == "/reset":
+        if url.path == "/blender":
+            # {"path": ...}: where Blender is on this computer, when it is not in a usual place
+            wrong = blender_pick(str(json.loads(self.rfile.read(length).decode("utf-8") or "{}").get("path", "")))
+            self.send_json({"ok": not wrong, "error": wrong})
+
+        elif url.path == "/reset":
             # {"what": "all"} empties the project; {"what": "pose"} forgets the pose
             params = json.loads(self.rfile.read(length).decode("utf-8") or "{}")
             with lock:
@@ -687,8 +841,10 @@ class Handler(BaseHTTPRequestHandler):
             # "body" = the body as it is now, "joined" = the join that waits to be kept (both without a skeleton)
             params = json.loads(self.rfile.read(length).decode("utf-8") or "{}")
             what = params.get("what", "character")
-            glb_out = params.get("format") == "glb"         # only asked for when the character has a blink
-            eyes = [] if what == "joined" or not blink_eyes() else ["blink=" + blink_eyes()]
+            glb_out = params.get("format") == "glb"         # only asked for when the character has a blink or expressions
+            eyes = [] if what == "joined" else blink_args() + face_args()
+            if params.get("cut") is True and what == "character" and clothed():
+                eyes = eyes + ["cut"]                       # without what lies hidden under the clothes
             os.makedirs(os.path.join(job_dir(), "export"), exist_ok=True)
             if what in ("body", "joined"):
                 glb = os.path.join(job_dir(), "out", "joined.glb") if what == "joined" else os.path.join(job_dir(), "body", "model.glb")
@@ -754,6 +910,7 @@ class Handler(BaseHTTPRequestHandler):
                     os.replace(os.path.join(body, "model_new.glb"), os.path.join(body, "model.glb"))
                     result["name"] = info.get("name", "body")
                     write_json(os.path.join(body, "info.json"), result)
+                    blink_resized(info, (size * wide, size * wide, size * tall))
                     shutil.rmtree(os.path.join(job_dir(), "skeleton"), ignore_errors=True)
                     shutil.rmtree(os.path.join(job_dir(), "export"), ignore_errors=True)
                     if os.path.isfile(os.path.join(job_dir(), "placing.json")):
@@ -764,7 +921,7 @@ class Handler(BaseHTTPRequestHandler):
 
         elif url.path == "/blink":
             # {"find": true} looks for the eyes and proposes their outlines; {"eyes": {...}} makes the blink from the
-            # outlines (the model's own axes); {"undo": true} takes the last one back; {"remove": true} takes the blink off
+            # outlines (the model's own axes), with real eyes when "real" is true; {"undo": true} takes the last one back; {"remove": true} takes the blink off
             params = json.loads(self.rfile.read(length).decode("utf-8") or "{}")
             body = os.path.join(job_dir(), "body")
             if not slot_state("body") or joined_part():
@@ -773,6 +930,7 @@ class Handler(BaseHTTPRequestHandler):
             if params.get("undo"):
                 with lock:
                     ok = undo_back("blink")
+                    face_stale()
                 self.send_json({"ok": True, "blink": blink_state(), "undo": undo_count("blink")} if ok
                                else {"ok": False, "error": "There is nothing to undo."})
                 return
@@ -802,11 +960,13 @@ class Handler(BaseHTTPRequestHandler):
                     if ok:
                         if blink_state():
                             undo_keep("blink")
-                        if os.path.isfile(os.path.join(job_dir(), "blink_preview.glb")):
-                            os.remove(os.path.join(job_dir(), "blink_preview.glb"))
+                        for name in BLINK_FILES[1:]:
+                            if os.path.isfile(os.path.join(job_dir(), name)):
+                                os.remove(os.path.join(job_dir(), name))
                         state = blink_state()
                         state.update(made=False, **result)
                         write_json(os.path.join(job_dir(), "blink.json"), state)
+                        face_stale()
                         shutil.rmtree(os.path.join(job_dir(), "export"), ignore_errors=True)
                 self.send_json({"ok": True, "blink": blink_state(), "undo": undo_count("blink")} if ok else {"ok": False, "error": result})
                 return
@@ -828,21 +988,128 @@ class Handler(BaseHTTPRequestHandler):
             write_json(work, eyes)
             with lock:
                 progress["text"] = "Starting"
-                ok, result = run_blender("blink.py", ["make", os.path.join(body, "model.glb"), work, fresh])
+                real, parts = bool(params.get("real")), os.path.join(job_dir(), "blink_new")
+                ok, result = run_blender("blink.py", ["make", os.path.join(body, "model.glb"), work, fresh] + ([parts] if real else []))
                 if ok:
                     if blink_state():
                         undo_keep("blink")
                     os.replace(fresh, os.path.join(job_dir(), "blink_preview.glb"))
+                    for end in (".blend", ".npz"):
+                        kept = os.path.join(job_dir(), "blink_parts" + end)
+                        if real:
+                            os.replace(parts + end, kept)
+                        elif os.path.isfile(kept):
+                            os.remove(kept)
                     state = blink_state()
-                    state.update(eyes=result.get("eyes") or eyes, made=True)
+                    state.update(eyes=result.get("eyes") or eyes, made=True, real=real)
                     state.pop("stale", None)
                     write_json(os.path.join(job_dir(), "blink.json"), state)
+                    face_stale()
                     shutil.rmtree(os.path.join(job_dir(), "export"), ignore_errors=True)
-                for name in (work, fresh):
+                for name in (work, fresh, parts + ".blend", parts + ".npz", parts + "_look.png"):
                     if os.path.isfile(name):
                         os.remove(name)
             self.send_json({"ok": True, "blink": blink_state(), "result": result, "undo": undo_count("blink")} if ok
                            else {"ok": False, "error": result})
+
+        elif url.path == "/face":
+            # {"make": true} gives the character its expressions (the mouth is looked for, or "mouth": five points in the
+            # model's own axes, and "pins": {name: point}, more places put right by hand); {"mix": {expression: {part: [left, right]}}}
+            # keeps how strong every part of the face moves; {"remove": true} takes them off
+            params = json.loads(self.rfile.read(length).decode("utf-8") or "{}")
+            body = os.path.join(job_dir(), "body")
+            if not slot_state("body") or joined_part():
+                self.send_json({"ok": False, "error": "Keep or undo the join first." if joined_part() else "Load the body first."})
+                return
+            if params.get("remove"):
+                with lock:
+                    for name in FACE_FILES:
+                        if os.path.isfile(os.path.join(job_dir(), name)):
+                            os.remove(os.path.join(job_dir(), name))
+                    shutil.rmtree(os.path.join(job_dir(), "export"), ignore_errors=True)
+                self.send_json({"ok": True, "face": {}})
+                return
+            if "look" in params:
+                # {"look": {...}} keeps another shape of the teeth and the tongue (teeth.clean) and gives it back for the page;
+                # {"look": "human"}: human teeth, every time a little different ones
+                with lock:
+                    path = os.path.join(job_dir(), "face.json")
+                    state = read_json(path, {})
+                    try:
+                        if params["look"] == "human":
+                            old = state.get("look") or {}
+                            look = teeth.natural(int.from_bytes(os.urandom(3), "big"))
+                            look["tongue"] = old.get("tongue") or {}
+                            look["colours"].update({k: v for k, v in (old.get("colours") or {}).items() if k != "teeth"})
+                        else:
+                            look = teeth.clean(params["look"])
+                        new = face_teeth(look) if state.get("made") else None
+                    except (AttributeError, KeyError, IndexError, TypeError, ValueError):
+                        new = None
+                    if new is None:
+                        self.send_json({"ok": False, "error": "The teeth could not be changed. Make the expressions again."})
+                        return
+                    if state.get("look") != look:
+                        state["look"] = look
+                        write_json(path, state)
+                        shutil.rmtree(os.path.join(job_dir(), "export"), ignore_errors=True)
+                self.send_json({"ok": True, "look": look, "teeth": new, "styles": teeth.STYLES, "usual": teeth.COLOURS,
+                                "limits": {"all": teeth.ALL, "one": teeth.ONE, "tongue": teeth.TONGUE}})
+                return
+            if "mix" in params:
+                try:
+                    mix = {str(e)[:20]: {str(p)[:20]: [min(max(float(v), 0), 2) for v in two[:2]] for p, two in parts.items() if len(two) == 2} for e, parts in params["mix"].items()}
+                except (AttributeError, TypeError, ValueError):
+                    self.send_json({"ok": False, "error": "The strengths of the expressions are not numbers."})
+                    return
+                with lock:
+                    state = read_json(os.path.join(job_dir(), "face.json"), {})
+                    if state.get("made") and state.get("mix") != mix:
+                        state["mix"] = mix
+                        write_json(os.path.join(job_dir(), "face.json"), state)
+                        shutil.rmtree(os.path.join(job_dir(), "export"), ignore_errors=True)
+                self.send_json({"ok": True, "face": face_state()})
+                return
+            try:
+                pins = {k: [float(v) for v in p[:3]] for k, p in (params.get("pins") or {}).items() if k in FACE_SPOTS}
+                if any(len(p) != 3 for p in pins.values()):
+                    raise ValueError
+                mouth = {k: [float(v) for v in params["mouth"][k][:3]] for k in ("right", "left", "top", "bottom", "middle")} if params.get("mouth") else None
+                if mouth and any(len(p) != 3 for p in mouth.values()):
+                    raise ValueError
+            except (AttributeError, KeyError, TypeError, ValueError):
+                self.send_json({"ok": False, "error": "The points of the face are missing."})
+                return
+            work = [os.path.join(job_dir(), n) for n in ("face_eyes.json", "face_mouth.json", "face_pins.json", "face_new.glb", "face_new.npz")]
+            with lock:
+                progress["text"] = "Starting"
+                state = blink_state()
+                if state.get("eyes"):
+                    write_json(work[0], state["eyes"])
+                if mouth:
+                    write_json(work[1], mouth)
+                if pins:
+                    write_json(work[2], pins)
+                head = os.path.join(job_dir(), "blink_preview.glb")
+                ok, result = run_blender("expression.py", [os.path.join(body, "model.glb"), os.path.join(body, "info.json"), work[0] if state.get("eyes") else "-",
+                                                           work[1] if mouth else "-", work[2] if pins else "-", head if state.get("made") and not state.get("stale") and os.path.isfile(head) else "-"] + work[3:])
+                if ok:
+                    os.replace(work[3], os.path.join(job_dir(), "face_preview.glb"))
+                    os.replace(work[4], os.path.join(job_dir(), "face_parts.npz"))
+                    measure = os.path.join(job_dir(), "face_new_teeth.json")
+                    if os.path.isfile(measure):
+                        os.replace(measure, os.path.join(job_dir(), "face_teeth.json"))
+                    elif os.path.isfile(os.path.join(job_dir(), "face_teeth.json")):
+                        os.remove(os.path.join(job_dir(), "face_teeth.json"))
+                    old = face_state()          # (a new character gets teeth of its own, never the same as the last one)
+                    write_json(os.path.join(job_dir(), "face.json"), {"made": True, "version": FACE_MADE, "mix": old.get("mix") or {}, "look": old.get("look") or teeth.natural(
+                        zlib.crc32(json.dumps([result["spots"], result["mouth"]]).encode())), **{
+                        k: result[k] for k in ("mouth", "eyes", "found", "names", "opens", "spots", "pins", "recipe", "middle", "wide")}})
+                    shutil.rmtree(os.path.join(job_dir(), "export"), ignore_errors=True)
+                for name in work:
+                    if os.path.isfile(name):
+                        os.remove(name)
+            self.send_json({"ok": True, "face": face_state()} if ok else {"ok": False, "error": result})
 
         elif url.path == "/cut":
             # {"slot", "point", "normal", "radius"}: the knife cuts a part and removes what lies past it (in the
@@ -1038,7 +1305,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json({"ok": True, "result": result} if ok else {"ok": False, "error": result})
 
         elif url.path == "/fit":
-            # {"mode": "place" | "fit", "matrix": [...]} places or fits the clothes piece; {"off": true} takes all off
+            # {"mode": "place" | "fit", "matrix": [...], "tight": bool, "under": bool} places or fits the clothes piece; {"top": name} puts a worn piece on top; {"remove": name} takes it off; {"off": true} takes all off
             params = json.loads(self.rfile.read(length).decode("utf-8") or "{}")
             folder = os.path.join(job_dir(), "skeleton")
             piece = os.path.join(job_dir(), "clothes", "model.glb")
@@ -1074,7 +1341,11 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json({"ok": True, "result": result} if ok else {"ok": False, "error": result})
                 return
             if params.get("remove"):
-                # takes off the piece that was put on last
+                # takes off one piece ("last": the one that was put on last)
+                name = params["remove"]
+                if name != "last" and name not in [p["id"] for p in worn_list()]:
+                    self.send_json({"ok": False, "error": "This piece is not on the character any more."})
+                    return
                 if clothed() <= 1:
                     with lock:
                         undress()
@@ -1082,12 +1353,27 @@ class Handler(BaseHTTPRequestHandler):
                     return
                 with lock:
                     progress["text"] = "Starting"
-                    ok, result = run_blender("clothes_remove.py", [os.path.join(folder, "clothed_new.glb"), os.path.join(folder, "clothed_new.blend")],
+                    ok, result = run_blender("clothes_remove.py", [os.path.join(folder, "clothed_new.glb"), os.path.join(folder, "clothed_new.blend"), name],
                                              blend=os.path.join(folder, "clothed.blend"))
                     if ok:
                         for ext in (".glb", ".blend"):
                             os.replace(os.path.join(folder, "clothed_new" + ext), os.path.join(folder, "clothed" + ext))
-                        write_json(os.path.join(folder, "clothed.json"), {"pieces": result["pieces"]})
+                        write_json(os.path.join(folder, "clothed.json"), {"pieces": result["pieces"], "list": result["list"]})
+                self.send_json({"ok": True, "result": result} if ok else {"ok": False, "error": result})
+                return
+            if params.get("top"):
+                # puts one of the worn pieces over the others
+                if params["top"] not in [p["id"] for p in worn_list()]:
+                    self.send_json({"ok": False, "error": "This piece is not on the character any more."})
+                    return
+                with lock:
+                    progress["text"] = "Starting"
+                    ok, result = run_blender("layers.py", [params["top"], os.path.join(folder, "clothed_new.glb"), os.path.join(folder, "clothed_new.blend")],
+                                             blend=os.path.join(folder, "clothed.blend"))
+                    if ok:
+                        for ext in (".glb", ".blend"):
+                            os.replace(os.path.join(folder, "clothed_new" + ext), os.path.join(folder, "clothed" + ext))
+                        write_json(os.path.join(folder, "clothed.json"), {"pieces": result["pieces"], "list": result["list"]})
                 self.send_json({"ok": True, "result": result} if ok else {"ok": False, "error": result})
                 return
             if not os.path.isfile(os.path.join(folder, "skeleton.json")) or not os.path.isfile(piece):
@@ -1101,7 +1387,8 @@ class Handler(BaseHTTPRequestHandler):
                     ok, result = build_pose()
                 if ok:
                     with open(os.path.join(folder, "fit_params.json"), "w", encoding="utf-8") as f:
-                        json.dump({"mode": mode, "matrix": [float(v) for v in params["matrix"]]}, f)
+                        json.dump({"mode": mode, "matrix": [float(v) for v in params["matrix"]], "tight": params.get("tight") is True, "under": params.get("under") is True,
+                                   "title": str(slot_state("clothes").get("name", ""))[:60]}, f)
                     base = os.path.join(folder, "clothed.blend" if clothed() else "posed.blend")
                     ok, result = run_blender("fit.py", [os.path.join(folder, "posed.npz"), os.path.join(folder, "pose.json"), piece,
                                                         os.path.join(folder, "fit_params.json"), os.path.join(folder, "clothed_new.glb"),
@@ -1110,7 +1397,7 @@ class Handler(BaseHTTPRequestHandler):
                         for ext in (".glb", ".blend"):
                             os.replace(os.path.join(folder, "clothed_new" + ext), os.path.join(folder, "clothed" + ext))
                         with open(os.path.join(folder, "clothed.json"), "w", encoding="utf-8") as f:
-                            json.dump({"pieces": result["pieces"]}, f)
+                            json.dump({"pieces": result["pieces"], "list": result["list"]}, f)
             self.send_json({"ok": True, "result": result} if ok else {"ok": False, "error": result})
 
         elif url.path == "/colour":

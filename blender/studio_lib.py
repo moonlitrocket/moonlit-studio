@@ -1,7 +1,11 @@
 # Shared helpers for the Moonlit Studio Blender scripts (prepare.py, join.py).
+import hashlib
+import json
 import math
 import os
+import struct
 import sys
+import uuid
 
 import bpy
 import numpy as np
@@ -20,10 +24,75 @@ def fail(text):
     os._exit(2)
 
 
+# ---------------------------------------------------------------- the same model in Blender's own format
+# Opening and saving a GLB of millions of triangles takes Blender many seconds, its own format about one. So every model
+# a step saves or opens is also kept as a .blend in the project's "fast" folder (STUDIO_FAST, set by studio.py), named
+# after a mark inside the GLB. It is only a helper: without it the GLB is opened, with the same result.
+FAST_KEEP = 4                    # how many models
+FAST_ROOM = 2 << 30              # and how many bytes they may take together
+waiting = {}                     # a model that was opened from its GLB: the name its fast file gets
+
+
+def fast_name(path):
+    folder = os.environ.get("STUDIO_FAST")
+    if not folder:
+        return None
+    with open(path, "rb") as f:
+        head = f.read(20)
+        if len(head) < 20 or head[:4] != b"glTF":
+            return None
+        mark = json.loads(f.read(struct.unpack("<I", head[12:16])[0])).get("asset", {}).get("extras", {}).get("studio")
+        if not isinstance(mark, str) or not mark.isalnum():
+            f.seek(0)
+            whole = hashlib.sha1()
+            while chunk := f.read(1 << 24):
+                whole.update(chunk)
+            mark = whole.hexdigest()
+    return os.path.join(folder, mark + ".blend")
+
+
+def fast_open(path):
+    """The objects of a fast file, or None"""
+    try:
+        with bpy.data.libraries.load(path) as (there, wanted):
+            wanted.objects = there.objects
+        found = [o for o in wanted.objects if o is not None]
+        for o in found:
+            bpy.context.scene.collection.objects.link(o)
+        os.utime(path)
+        return found or None
+    except (OSError, RuntimeError):
+        return None
+
+
+def fast_save(obj, path):
+    """Keeps one plain mesh object (as one_mesh makes it). A problem here never stops the job."""
+    fresh = path[:-6] + "_new.blend"
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        bpy.data.libraries.write(fresh, {obj}, compress=False)
+        os.replace(fresh, path)
+        room, folder = 0, os.path.dirname(path)
+        files = [os.path.join(folder, n) for n in os.listdir(folder) if n.endswith(".blend")]
+        for i, f in enumerate(sorted(files, key=os.path.getmtime, reverse=True)):
+            room += os.path.getsize(f)
+            if i and (i >= FAST_KEEP or room > FAST_ROOM):
+                os.remove(f)
+    except (OSError, RuntimeError) as problem:
+        print("No fast file: {}".format(problem), flush=True)
+        if os.path.isfile(fresh):
+            os.remove(fresh)
+
+
 def import_file(path):
     """Imports a GLB / glTF / FBX / OBJ file and returns the new objects"""
     before = set(bpy.data.objects)
     ext = os.path.splitext(path)[1].lower()
+    fast = fast_name(path) if ext == ".glb" else None
+    if fast and os.path.isfile(fast):
+        found = fast_open(fast)
+        if found:
+            return found
     if ext in (".glb", ".gltf"):
         bpy.ops.import_scene.gltf(filepath=path, merge_vertices=True)   # GLB splits the surface at picture borders
     elif ext == ".fbx":
@@ -32,7 +101,10 @@ def import_file(path):
         bpy.ops.wm.obj_import(filepath=path)
     else:
         fail("This file type is not supported: " + ext + " (use GLB, FBX or OBJ)")
-    return [o for o in bpy.data.objects if o not in before]
+    new = [o for o in bpy.data.objects if o not in before]
+    if fast:
+        waiting[new[0].name if new else ""] = fast
+    return new
 
 
 def one_mesh(objects, name):
@@ -41,6 +113,7 @@ def one_mesh(objects, name):
     meshes = [o for o in objects if o.type == "MESH" and len(o.data.polygons) > 0]
     if not meshes:
         fail("No 3D model was found in the file.")
+    fast = next((waiting.pop(o.name) for o in objects if o.name in waiting), None)
     for o in meshes:
         if o.data.users > 1:
             o.data = o.data.copy()
@@ -79,13 +152,13 @@ def one_mesh(objects, name):
             pass
     model.name = name
     model.data.name = name
+    if fast and fast_ready(model):
+        fast_save(model, fast)
     return model
 
 
 def coords(obj):
-    a = np.empty(len(obj.data.vertices) * 3)
-    obj.data.vertices.foreach_get("co", a)
-    return a.reshape(-1, 3)
+    return whole(obj.data, "position", np.float32, 3).astype(np.float64)
 
 
 def set_coords(obj, V):
@@ -110,18 +183,267 @@ def pixels(img):
     return p.reshape(h, w, 4)
 
 
-def export_glb(obj, path):
+def read_glb(path):
+    """(the JSON part, the data part) of a GLB"""
+    with open(path, "rb") as f:
+        raw = f.read()
+    size = struct.unpack("<I", raw[12:16])[0]
+    return json.loads(raw[20:20 + size]), memoryview(raw)[28 + size:]
+
+
+def plain(obj):
+    """Whether the object is only a smooth surface with pictures, as one_mesh makes it: those are saved the quick way"""
+    me = obj.data
+    if me.shape_keys or obj.modifiers or len(obj.vertex_groups) or obj.parent or obj.matrix_world != Matrix.Identity(4):
+        return False
+    if len(me.uv_layers) > 1 or len(me.color_attributes) or len(me.materials) == 0 or any(m is None for m in me.materials):
+        return False
+    if any(a in me.attributes for a in ("custom_normal", "sharp_edge")):
+        return False
+    if "sharp_face" in me.attributes:
+        if whole(me, "sharp_face", bool).any():
+            return False
+    return True
+
+
+def whole(me, name, kind, wide=1):
+    """One attribute of a mesh, all of it at once (hundreds of times quicker than point by point)"""
+    layer = me.attributes.get(name)
+    if layer is None:
+        return np.zeros((0, wide) if wide > 1 else 0, kind)
+    rows = np.empty(len(layer.data) * wide, kind)
+    layer.data.foreach_get("vector" if wide > 1 else "value", rows)
+    return rows.reshape(-1, wide) if wide > 1 else rows
+
+
+def materials_of(me):
+    found = whole(me, "material_index", np.int32)
+    return found if len(found) else np.zeros(len(me.polygons), np.int32)
+
+
+def fast_ready(obj):
+    """Makes the mesh what Blender gives when it opens the GLB: triangles only, one point per place, no loose points.
+    False when the object is not a plain surface."""
+    me = obj.data
+    if not plain(obj):
+        return False
+    for name in [a.name for a in me.attributes if not a.is_internal and not a.is_required and a.name not in ("UVMap", "material_index", "sharp_face")]:
+        me.attributes.remove(me.attributes[name])
+    V = whole(me, "position", np.float32, 3) + np.float32(0)
+    bits = V.view(np.uint32).astype(np.uint64)
+    mixed = bits[:, 0] * np.uint64(0x9E3779B97F4A7C15) ^ bits[:, 1] * np.uint64(0xC2B2AE3D27D4EB4F) ^ bits[:, 2] * np.uint64(0x165667B19E3779F9)
+    mixed ^= mixed >> np.uint64(29)
+    ordered = np.sort(mixed)
+    corner = whole(me, ".corner_vert", np.int32)
+    used = np.zeros(len(V), bool)
+    used[corner] = True
+    if used.all() and len(me.loops) == 3 * len(me.polygons) and (ordered[1:] != ordered[:-1]).all():
+        return True
+    # built again from its triangles
+    me.calc_loop_triangles()
+    many = len(me.loop_triangles)
+    loops, owner = np.empty(many * 3, np.int32), np.empty(many, np.int32)
+    me.loop_triangles.foreach_get("loops", loops)
+    me.loop_triangles.foreach_get("polygon_index", owner)
+    material = materials_of(me)
+    _, first, number = np.unique(mixed, return_index=True, return_inverse=True)
+    if not np.array_equal(V[first][number], V):
+        return False                            # (two places with one mark: practically never)
+    tris = number[corner[loops]].reshape(-1, 3)
+    good = (tris[:, 0] != tris[:, 1]) & (tris[:, 1] != tris[:, 2]) & (tris[:, 2] != tris[:, 0])
+    tris, loops, material = tris[good], loops.reshape(-1, 3)[good].ravel(), material[owner[good]]
+    keep, tris = np.unique(tris, return_inverse=True)
+    tris = tris.reshape(-1).astype(np.int32)
+    new = bpy.data.meshes.new(me.name)
+    new.vertices.add(len(keep))
+    new.vertices.foreach_set("co", V[first][keep].ravel())
+    new.loops.add(len(tris))
+    new.loops.foreach_set("vertex_index", tris)
+    new.polygons.add(len(tris) // 3)
+    new.polygons.foreach_set("loop_start", np.arange(0, len(tris), 3, np.int32))
+    for m in me.materials:
+        new.materials.append(m)
+    new.polygons.foreach_set("material_index", material)
+    if len(me.uv_layers):
+        uv = np.empty(len(me.loops) * 2, np.float32)
+        me.uv_layers[0].uv.foreach_get("vector", uv)
+        new.uv_layers.new(name="UVMap", do_init=False).uv.foreach_set("vector", uv.reshape(-1, 2)[loops].ravel())
+    new.update(calc_edges=True)
+    new.validate()
+    new.shade_smooth()
+    obj.data = new
+    bpy.data.meshes.remove(me)
+    return True
+
+
+def quick_glb(obj, path, mark):
+    """Writes the GLB directly. Blender itself writes a tiny file with the same materials first, so materials and
+    pictures are exactly its own. False when something is not as expected; nothing is written then."""
+    me = obj.data
+    material = materials_of(me)
+    slots = [int(m) for m in np.nonzero(np.bincount(material, minlength=len(me.materials)))[0]]
+    small = bpy.data.meshes.new("Small")
+    small.from_pydata([p for i in slots for p in ((i, 0, 0), (i + .5, 0, 0), (i, 1, 0))], [], [(3 * i, 3 * i + 1, 3 * i + 2) for i in range(len(slots))])
+    for i in slots:
+        small.materials.append(me.materials[i])
+    small.polygons.foreach_set("material_index", np.arange(len(slots), dtype=np.int32))
+    has_uv = len(me.uv_layers) > 0
+    if has_uv:
+        small.uv_layers.new(name="UVMap")
+    small.shade_smooth()
+    stand_in = bpy.data.objects.new("Small", small)
+    bpy.context.scene.collection.objects.link(stand_in)
+    blender_glb(stand_in, path)
+    head, data = read_glb(path)
+    os.remove(path)
+    bpy.data.objects.remove(stand_in)
+    bpy.data.meshes.remove(small)
+    names = {"POSITION", "NORMAL"} | ({"TEXCOORD_0"} if has_uv else set())
+    if len(head["meshes"]) != 1 or len(head["nodes"]) != 1 or len(head["meshes"][0]["primitives"]) != len(slots):
+        return False
+    if any(set(p["attributes"]) != names for p in head["meshes"][0]["primitives"]):
+        return False
+
+    V, N = whole(me, "position", np.float32, 3), np.empty(len(me.vertices) * 3, np.float32)
+    me.vertex_normals.foreach_get("vector", N)
+    V, N = (a.reshape(-1, 3)[:, (0, 2, 1)] * np.float32((1, 1, -1)) + np.float32(0) for a in (V, N))      # Y up
+    N /= np.maximum(np.linalg.norm(N, axis=1), 1e-12)[:, None]
+    corner = whole(me, ".corner_vert", np.int32)
+    if has_uv:
+        UV = whole(me, me.uv_layers[0].name, np.float32, 2)
+        UV[:, 1] = 1 - UV[:, 1]
+        UV = np.ascontiguousarray(UV + np.float32(0))
+        place = UV.view(np.uint64).reshape(-1)
+    blobs, views, accessors, size = [], [], [], 0
+
+    def put(blob, target=None):
+        nonlocal size
+        views.append({"buffer": 0, "byteOffset": size, "byteLength": len(blob), **({"target": target} if target else {})})
+        blobs.append(blob)
+        blobs.append(b"\0" * (-len(blob) % 4))
+        size += len(blob) + len(blobs[-1])
+        return len(views) - 1
+
+    def write(rows, kind, target):
+        a = {"bufferView": put(memoryview(np.ascontiguousarray(rows)).cast("B"), target), "componentType": 5125 if kind == "SCALAR" else 5126, "count": len(rows), "type": kind}
+        if kind == "VEC3":
+            a["min"], a["max"] = rows.min(axis=0).tolist(), rows.max(axis=0).tolist()
+        accessors.append(a)
+        return len(accessors) - 1
+
+    for slot, part in zip(slots, head["meshes"][0]["primitives"]):
+        mine = np.nonzero(np.repeat(material == slot, 3))[0] if len(slots) > 1 else slice(None)
+        v = corner[mine]
+        used = np.zeros(len(V), bool)
+        used[v] = True
+        points = np.nonzero(used)[0]
+        number = np.cumsum(used, dtype=np.uint32) - np.uint32(1)
+        index = number[v]
+        if has_uv:
+            # a point stands in the file once for each place it has on the picture: nearly all have one
+            p = place[mine]
+            lead = np.zeros(len(V), np.uint64)
+            lead[v] = p
+            where = np.empty(len(V), np.int64)
+            where[v] = np.arange(len(v)) if isinstance(mine, slice) else mine
+            more = np.nonzero(lead[v] != p)[0]
+            spots = where[points]
+            if len(more):
+                order = more[np.lexsort((p[more], v[more]))]
+                new = np.ones(len(order), bool)
+                new[1:] = (v[order[1:]] != v[order[:-1]]) | (p[order[1:]] != p[order[:-1]])
+                index[order] = (len(points) + np.cumsum(new) - 1).astype(np.uint32)
+                points = np.concatenate([points, v[order[new]]])
+                spots = np.concatenate([spots, order[new] if isinstance(mine, slice) else mine[order[new]]])
+        part["attributes"] = {"POSITION": write(V[points], "VEC3", 34962), "NORMAL": write(N[points], "VEC3", 34962)}
+        if has_uv:
+            part["attributes"]["TEXCOORD_0"] = write(UV[spots], "VEC2", 34962)
+        part["indices"] = write(index, "SCALAR", 34963)
+    for image in head.get("images", []):
+        old = head["bufferViews"][image["bufferView"]]
+        at = old.get("byteOffset", 0)
+        image["bufferView"] = put(data[at:at + old["byteLength"]])
+    head["nodes"][0]["name"], head["meshes"][0]["name"] = obj.name, me.name
+    asset = head.pop("asset")
+    asset["extras"] = {"studio": mark}
+    head = {"asset": asset, **head, "accessors": accessors, "bufferViews": views, "buffers": [{"byteLength": size}]}
+    head = json.dumps(head, separators=(",", ":")).encode("utf-8")
+    head += b" " * (-len(head) % 4)
+    with open(path, "wb") as f:
+        f.write(struct.pack("<4sIIII", b"glTF", 2, 28 + len(head) + size, len(head), 0x4E4F534A))
+        f.write(head)
+        f.write(struct.pack("<II", size, 0x004E4942))
+        for blob in blobs:
+            f.write(blob)
+    return True
+
+
+def blender_glb(obj, path):
     bpy.ops.object.select_all(action="DESELECT")
     obj.select_set(True)
     bpy.context.view_layer.objects.active = obj
     bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", use_selection=True, export_yup=True)
 
 
+def export_glb(obj, path):
+    """Saves a model as a GLB, and beside it in Blender's own format for the next step"""
+    if plain(obj):
+        bpy.context.view_layer.objects.active = obj
+        bpy.ops.object.material_slot_remove_unused()
+        for image in {n.image for m in obj.data.materials if m.use_nodes for n in m.node_tree.nodes if n.type == "TEX_IMAGE" and n.image}:
+            if image.is_dirty or image.packed_file is None:
+                image.pack()
+        mark = uuid.uuid4().hex
+        if fast_ready(obj) and quick_glb(obj, path, mark):
+            if os.environ.get("STUDIO_FAST"):
+                fast_save(obj, os.path.join(os.environ["STUDIO_FAST"], mark + ".blend"))
+            return
+    blender_glb(obj, path)
+
+
+def head_only(obj, floor):
+    """Takes away everything below this height"""
+    bpy.ops.object.select_all(action="DESELECT")
+    obj.select_set(True)
+    bpy.context.view_layer.objects.active = obj
+    M = np.array(obj.matrix_world)
+    z = (coords(obj) @ M[:3, :3].T + M[:3, 3])[:, 2]
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_mode(type="VERT")
+    bpy.ops.mesh.select_all(action="DESELECT")
+    bpy.ops.object.mode_set(mode="OBJECT")
+    obj.data.vertices.foreach_set("select", (z < floor).tolist())
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.delete(type="VERT")
+    bpy.ops.object.mode_set(mode="OBJECT")
+
+
+def preview_glb(path, normals=True):
+    """Writes everything, with its shapes, for the page to play: with small pictures, quick to load"""
+    for image in bpy.data.images:
+        if image.size[0] > 2048 or image.size[1] > 2048:
+            k = 2048 / max(image.size)
+            image.scale(max(1, int(image.size[0] * k)), max(1, int(image.size[1] * k)))
+    bpy.ops.object.select_all(action="SELECT")
+    bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", use_selection=True, export_yup=True,
+                              export_morph=True, export_morph_normal=normals, export_animations=False)
+
+
+def triangle_facts(me):
+    """Of every triangle: its three points, its three corners (loops) and its material number"""
+    if len(me.loops) == 3 * len(me.polygons):           # a mesh of triangles only: read in one go
+        return whole(me, ".corner_vert", np.int32).reshape(-1, 3), np.arange(len(me.loops), dtype=np.int32).reshape(-1, 3), materials_of(me)
+    me.calc_loop_triangles()
+    many = len(me.loop_triangles)
+    tri, loops, mat = np.empty(many * 3, np.int32), np.empty(many * 3, np.int32), np.empty(many, np.int32)
+    me.loop_triangles.foreach_get("vertices", tri)
+    me.loop_triangles.foreach_get("loops", loops)
+    me.loop_triangles.foreach_get("material_index", mat)
+    return tri.reshape(-1, 3), loops.reshape(-1, 3), mat
+
+
 def triangles(obj):
-    obj.data.calc_loop_triangles()
-    a = np.empty(len(obj.data.loop_triangles) * 3, np.int32)
-    obj.data.loop_triangles.foreach_get("vertices", a)
-    return a.reshape(-1, 3)
+    return triangle_facts(obj.data)[0]
 
 
 def find_neck(V, F, grid=96):
@@ -373,9 +695,13 @@ def find_wrist(V, F):
     if length < 1e-6:
         return None
     # open edges (a hand model that is a shell with a hole at the wrist)
-    edges = np.sort(np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]), 1)
-    uniq, count = np.unique(edges, axis=0, return_counts=True)
-    open_t = t[uniq[count == 1].ravel()]
+    a, b = np.concatenate([F[:, 0], F[:, 1], F[:, 2]]).astype(np.int64), np.concatenate([F[:, 1], F[:, 2], F[:, 0]]).astype(np.int64)
+    key = np.sort(np.minimum(a, b) << 32 | np.maximum(a, b))             # (both ends of an edge in one number)
+    once = np.ones(len(key), bool)
+    once[1:] &= key[1:] != key[:-1]
+    once[:-1] &= key[1:] != key[:-1]
+    key = key[once]
+    open_t = t[np.stack([key >> 32, key & 0xFFFFFFFF], 1).ravel()]
 
     def end(sign):
         """How wrist-like this end of the model is"""

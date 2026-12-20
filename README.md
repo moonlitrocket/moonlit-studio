@@ -10,17 +10,22 @@ Bring a body, a head, two hands and clothes as separate 3D models, and leave wit
 
 1. **Join the parts.** Put a head or a hand roughly in place and press Join. The seam is closed and looks like one model.
 2. **Match the skin.** One skin colour for the whole character.
-3. **Add a blink.** The studio finds the eyes and draws a line on each lid. You can move every point.
-4. **Find the skeleton.** One press finds 60 joints, fingers included.
-5. **Change the pose.** Click a joint and turn it.
-6. **Fit the clothes.** Drop a shirt or trousers, and the studio fits them so they move with the body.
-7. **Download** the character as GLB or FBX, for Unreal Engine, Blender and other tools.
+3. **Add a blink.** The studio finds the eyes and draws a line on each lid. You can move every point. The character gets round eyes that can look around.
+4. **Make expressions.** Smile, big smile, sad, angry, surprised, open mouth, tongue and winks. You set how strong every part of the face moves, and the shape of the teeth. For a cartoon or animal-like face, drag the points to the right places first.
+5. **Find the skeleton.** One press finds 60 joints, fingers included.
+6. **Change the pose.** Pick a ready pose (T pose, A pose, sitting, running and more), or click a joint and turn it.
+7. **Fit the clothes.** Drop a shirt or trousers, and the studio fits them so they move with the body. Choose Tight or Normal, wear several pieces, and pick which one is on top.
+8. **Download** the character as GLB or FBX, for Unreal Engine, Blender and other tools. The expressions and the blink are in the file as morph targets. The skin under the clothes can be left out.
 
 There is also a knife to cut a part, a brush to melt a seam or cover a spot, undo, and a choice of how detailed the view is.
 
-| Joining a head | The blink | The skeleton |
+| Joining a head | The blink | Expressions |
 | --- | --- | --- |
-| ![Join](docs/join.jpg) | ![Blink](docs/blink.jpg) | ![Skeleton](docs/skeleton.jpg) |
+| ![Join](docs/join.jpg) | ![Blink](docs/blink.jpg) | ![Expressions](docs/expressions.jpg) |
+
+| The skeleton | Ready poses |
+| --- | --- |
+| ![Skeleton](docs/skeleton.jpg) | ![Poses](docs/pose.jpg) |
 
 ## Get your computer ready
 
@@ -29,6 +34,8 @@ There is also a knife to cut a part, a brush to melt a seam or cover a spot, und
 3. **Double-click `Moonlit Studio.bat`.** The studio opens in your browser. Keep the small black window open while you work.
 
 Windows may ask first, because the file comes from the internet.
+
+**Is Blender ready?** Click the Blender sign at the bottom left of the studio. Green: it was found and it works. Orange: it works, but it is not the tested version. Red: it was not found, and the box tells you what to do. If Blender is in an unusual folder, paste its path there.
 
 | | |
 | --- | --- |
@@ -43,7 +50,7 @@ To work well: close games and other big programs, and pick the **Light** view if
 
 ### Without the start file
 
-Any Python 3.10 or newer can run it: `python studio.py`, then open http://localhost:8770. If Blender is not in its usual folder, set `BLENDER_EXE` to the full path of the program first.
+Any Python 3.10 or newer can run it: `python studio.py`, then open http://localhost:8770. If Blender is not in its usual folder, paste its path in the Blender box at the bottom left, or set `BLENDER_EXE` to the full path of the program first.
 
 ## Models
 
@@ -58,6 +65,12 @@ python studio.py library add head "path/to/head.glb" --name "My head"
 (This one needs Python installed.)
 
 The kinds are `body`, `head`, `hand_left`, `hand_right` and `clothes`.
+
+## Made with
+
+- [Blender](https://www.blender.org) does the model work. It is a program by the Blender Foundation and is not part of this project. The Blender logo belongs to the Blender Foundation, which does not endorse this tool.
+- [three.js](https://threejs.org) and [three-mesh-bvh](https://github.com/gkjohnson/three-mesh-bvh) (MIT) show the models in the browser.
+- The expressions and the inside of the mouth come from [GNM](https://github.com/google/GNM), Copyright 2026 Google LLC, under the Apache License 2.0. See `blender/gnm_face.txt` and `blender/gnm_license.txt`.
 
 ## Support the project
 

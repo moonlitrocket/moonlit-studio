@@ -1,0 +1,4 @@
+gnm_face.npz is made from Google's GNM head model v4 (https://github.com/google/GNM), Copyright 2026 Google LLC,
+licensed under the Apache License, Version 2.0 (https://www.apache.org/licenses/LICENSE-2.0; the full text is in gnm_license.txt).
+Changed: only the skin of the face and the inside of the mouth (gums, teeth, tongue) were kept, and its
+movements were mixed into fourteen pieces, from which the studio mixes nine expressions.

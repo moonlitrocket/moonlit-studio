@@ -121,9 +121,41 @@ if empty.any():
         if not todo.any():
             break
         got = np.zeros_like(PW)
-        np.add.at(got, a, PW[b])
+        wanted = todo[a]                        # (only the places that still need it)
+        np.add.at(got, a[wanted], PW[b[wanted]])
         PW[todo] = got[todo]
 PW /= np.maximum(PW.sum(1, keepdims=True), 1e-12)
+
+
+def skull_follows_head():
+    """The face and the skull are one hard piece: the heat also gives them to the neck, and then the jaw and the eyelids
+    stay behind when the head turns. All above the line from the chin to the base of the skull gets the head alone."""
+    if "head" not in column or "neck_01" not in column:
+        return
+    H, N = head["head"], head["neck_01"]
+    own = column["head"], column["neck_01"]
+    near = PW[:, own].sum(1) > .5
+    Q = P[near]
+    tall = Q[:, 2].max() - H[2]
+    middle = Q[np.abs(Q[:, 0] - H[0]) < .12 * tall]
+    levels = np.linspace(N[2], H[2] + .5 * tall, 60)
+    front = np.array([middle[np.abs(middle[:, 2] - z) < .03 * tall][:, 1].min(initial=H[1]) for z in levels])      # (the face looks to -Y)
+    face_front, low = front[levels > H[2]].min(), levels < H[2] + .25 * tall
+    neck_front = front[low].max()
+    out = np.nonzero(low & (front < neck_front + .6 * (face_front - neck_front)))[0]
+    chin = np.array([front[out[0]], levels[out[0]]]) if len(out) and neck_front - face_front > .1 * tall else np.array([face_front, H[2]])
+    chin[1] = min(chin[1], H[2])
+    t = np.clip((P[:, 1] - H[1]) / min(chin[0] - H[1], -1e-6), 0, 1)           # 0 at the base of the skull, 1 at the chin
+    above = (P[:, 2] - (H[2] + t * (chin[1] - H[2]))) / (.34 * tall)
+    k = np.clip(above + 1, 0, 1)
+    k = (k * k * (3 - 2 * k) * near)[:, None]
+    only = np.zeros_like(PW)
+    only[:, own[0]] = 1
+    PW[:] = PW * (1 - k) + only * k
+    print("HEAD chin at %.3f, base of the skull at %.3f" % (chin[1], H[2]), flush=True)
+
+
+skull_follows_head()
 
 L.step("Giving the weights to the real body")
 tree = BVHTree.FromPolygons(P.tolist(), ptris.tolist())

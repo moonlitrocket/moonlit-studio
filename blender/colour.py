@@ -67,16 +67,10 @@ model = L.one_mesh(L.import_file(src), "Model")
 me = model.data
 if not me.uv_layers:
     L.fail("This model has no colour pictures, so there is no skin colour to change.")
-tri = L.triangles(model)                    # triangles x 3 points
+me.calc_loop_triangles()
+tri, tri_loops, tri_mat = L.triangle_facts(me)          # of every triangle: its points, its corners, its material
 n_tri, V = len(tri), L.coords(model)
-tri_loops = np.empty(n_tri * 3, np.int32)
-me.loop_triangles.foreach_get("loops", tri_loops)
-tri_loops = tri_loops.reshape(-1, 3)
-tri_mat = np.empty(n_tri, np.int32)
-me.loop_triangles.foreach_get("material_index", tri_mat)
-uv = np.empty(len(me.loops) * 2, np.float32)
-me.uv_layers[0].uv.foreach_get("vector", uv)
-uv = uv.reshape(-1, 2)
+uv = L.whole(me, me.uv_layers[0].name, np.float32, 2)
 height = float(V[:, 2].max() - V[:, 2].min())
 
 L.step("Reading the colours")
@@ -118,19 +112,17 @@ for c in range(3):
     border[v] |= first[v] != tri_mat
 seeds = np.zeros(len(V), bool)
 if border.any():
-    from mathutils import kdtree
     points = V[border]
-    tree = kdtree.KDTree(len(points))
-    for i, co in enumerate(points):
-        tree.insert(co, i)
-    tree.balance()
     lo, hi = points.min(0) - 0.04 * height, points.max(0) + 0.04 * height
     maybe = np.nonzero(skinlike & (V > lo).all(1) & (V < hi).all(1))[0]
-    for i in maybe:
-        co = V[i]
-        if tree.find(co)[2] < 0.035 * height:
-            ring = tree.find_range(co, 0.12 * height)
-            seeds[i] = co[1] < sum(r[0][1] for r in ring) / len(ring)
+    for start in range(0, len(maybe), 20000):
+        some = maybe[start:start + 20000]
+        apart = np.zeros((len(some), len(points)), np.float32)
+        for a in range(3):
+            apart += np.subtract.outer(V[some, a], points[:, a]).astype(np.float32) ** 2
+        close = apart.min(1) < (0.035 * height) ** 2
+        ring = apart <= (0.12 * height) ** 2
+        seeds[some] = close & (V[some, 1] < (ring @ points[:, 1].astype(np.float32)) / np.maximum(ring.sum(1), 1))
 # the face: its colour is read from the cheeks and the nose, just under the eyes
 def far(lab, mid):
     """How far colours are from a skin colour: up to 1 it is that skin, in light or in shade"""

@@ -62,7 +62,7 @@ class Glb:
 
 def numbered(keys):
     """(how many different keys there are, the number of each row's key)"""
-    order = np.argsort(keys, kind="stable")
+    order = np.argsort(keys)               # (the order of equal keys does not matter)
     ordered = keys[order]
     new = np.empty(len(keys), bool)
     new[:1] = True
@@ -70,6 +70,14 @@ def numbered(keys):
     number = np.empty(len(keys), np.int32)
     number[order] = np.cumsum(new) - 1
     return int(new.sum()), number
+
+
+def reach(number, count, rows):
+    """The highest and the lowest of each column, for each number from 0 to count (every number is used)"""
+    order = np.argsort(number)
+    start = np.searchsorted(number[order], np.arange(count))
+    sides = [rows[order, i] for i in range(rows.shape[1])]
+    return [(np.maximum.reduceat(x, start), np.minimum.reduceat(x, start)) for x in sides]
 
 
 def mean(number, count, rows, weight=None):
@@ -90,6 +98,12 @@ def lighter(parts, wanted):
     # the points of the surface itself: where the picture has a border a point stands in the file twice or more
     bits = np.ascontiguousarray(P).view(np.uint32).astype(np.uint64)
     mixed = bits[:, 0] * np.uint64(0x9E3779B97F4A7C15) ^ bits[:, 1] * np.uint64(0xC2B2AE3D27D4EB4F) ^ bits[:, 2] * np.uint64(0x165667B19E3779F9)
+    # (the two lips lie on the same spot, but they go different ways when the mouth opens: they stay two)
+    goes = np.zeros(len(P), np.float32)
+    for k in range(len(parts[0]["targets"])):
+        goes += np.concatenate([p["targets"][k]["POSITION"][:, 1] for p in parts])
+    if goes.any():
+        mixed ^= (goes + 0.0).view(np.uint32).astype(np.uint64) * np.uint64(0xD6E8FEB86659FD93)
     count, own = numbered(mixed ^ (mixed >> np.uint64(29)))
     place, way = mean(own, count, P), mean(own, count, N)
     border = np.bincount(own, minlength=count) > 1
@@ -108,11 +122,16 @@ def lighter(parts, wanted):
     fine = (area / (wanted * 0.5)) ** 0.5 * FINEST
     at = np.floor((place - low) / fine).astype(np.int64)
     boxes, lost, above, now = [], [], [], None
+    room, bits_side = 20, 3
+    if goes.any() and at.max() < 65536:
+        step_ = np.abs(goes).max() / 12
+        far = np.round(mean(own, count, goes[:, None])[:, 0] / step_).astype(np.int64)
+        side, room, bits_side = side + 8 * (far - far.min()), 16, 12
     sums, many_in, edge = way, np.ones(count), border
     for level in range(LEVELS):
         if level:
             at = at >> 1
-        many, up = numbered(((at[:, 0] << 20 | at[:, 1]) << 20 | at[:, 2]) << 3 | side)
+        many, up = numbered(((at[:, 0] << room | at[:, 1]) << room | at[:, 2]) << bits_side | side)
         one = np.empty(many, np.int64)
         one[up] = np.arange(len(up))
         at, side = at[one], side[one]
@@ -158,9 +177,7 @@ def lighter(parts, wanted):
     key = mine.astype(np.uint64) << np.uint64(4) | which
     many, vert = numbered(key)
     spread = np.zeros(many, bool)
-    for i in range(2):
-        hi, lo = np.full(many, -np.inf), np.full(many, np.inf)
-        np.maximum.at(hi, vert, UV[:, i]); np.minimum.at(lo, vert, UV[:, i])
+    for hi, lo in reach(vert, many, UV):
         spread |= hi - lo > 1 / 64
     block = np.where(spread[vert], ((np.floor(UV[:, 0] * 128).astype(np.int64) & 1023) << 10) | (np.floor(UV[:, 1] * 128).astype(np.int64) & 1023), 0).astype(np.uint64)
     many, vert = numbered(vert.astype(np.uint64) << np.uint64(20) | block)
@@ -180,13 +197,11 @@ def lighter(parts, wanted):
     weight = np.repeat(np.sqrt(size), 3)
     corner = vert[t].reshape(-1)
     across, along = np.cross(e2, up), np.cross(up, e1)
-    for i in range(2):
+    for i, (hi, lo) in enumerate(reach(vert, many, UV)):
         d1, d2 = UV[t[:, 1], i] - UV[t[:, 0], i], UV[t[:, 2], i] - UV[t[:, 0], i]
         slope = (d1[:, None] * across + d2[:, None] * along) / size[:, None]
         slope = mean(corner, many, np.repeat(slope, 3, axis=0), weight)
         # (never further than the points it stands for, or it would show a colour from another part of the picture)
-        hi, lo = np.full(many, -np.inf), np.full(many, np.inf)
-        np.maximum.at(hi, vert, UV[:, i]); np.minimum.at(lo, vert, UV[:, i])
         uv[:, i] = np.clip(uv[:, i] + (slope * moved).sum(axis=1) * look, lo, hi)
     note("places on the picture")
 

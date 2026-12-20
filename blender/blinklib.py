@@ -36,16 +36,7 @@ def face_picture(obj, z0, res=300):
     on the model it is. Rays are sent from in front of the face onto everything above z0 (the neck)."""
     V, _ = _world(obj)
     me = obj.data
-    me.calc_loop_triangles()
-    n = len(me.loop_triangles)
-    tri = np.empty(n * 3, np.int32)
-    me.loop_triangles.foreach_get("vertices", tri)
-    tri = tri.reshape(-1, 3)
-    loops = np.empty(n * 3, np.int32)
-    me.loop_triangles.foreach_get("loops", loops)
-    loops = loops.reshape(-1, 3)
-    mat = np.empty(n, np.int32)
-    me.loop_triangles.foreach_get("material_index", mat)
+    tri, loops, mat = L.triangle_facts(me)
     keep = np.where(V[tri][:, :, 2].min(1) > z0)[0]
     if len(keep) < 50:
         return None
@@ -56,7 +47,7 @@ def face_picture(obj, z0, res=300):
     rows = max(8, int((hi[2] - lo[2]) / cell))
     remap = np.full(len(V), -1, np.int64)
     remap[used] = np.arange(len(used))
-    tree = BVHTree.FromPolygons([Vector(v) for v in V[used]], [tuple(int(i) for i in t) for t in remap[tri]])
+    tree = BVHTree.FromPolygons(V[used].tolist(), remap[tri].tolist())
     depth = np.full((rows, res), np.nan)
     hit = np.full((rows, res), -1, np.int64)
     where = np.zeros((rows, res, 3))
@@ -137,6 +128,17 @@ def _grow(mask, by):
 def find_eyes(obj, neck, debug=None):
     """Proposes the outline of both eyes. Returns ({"L": eye, "R": eye}, found): found is False when the whites of
     the eyes were not seen in the picture and the outlines are only a usual guess for the user to move."""
+    neck = dict(neck or {})
+    if neck.get("found") == "stub" and neck.get("whole") is not None:
+        # a head with hair down to the shoulders has no narrow place to see: the top of the hair was taken for the
+        # end of the neck, and the face lies below it. The neck's lower end is known, so the face is looked for above that.
+        low = dict(neck, z=neck["whole"], found="whole")
+        tall = float(neck["top"]) - float(neck["whole"])
+        for share in (0.25, 0.0, 0.4):
+            eyes, found = find_eyes(obj, dict(low, z=neck["whole"] + share * tall), debug)
+            if found:
+                return eyes, found
+    neck = neck or None
     V, _ = _world(obj)
     size = np.ptp(V, 0)
     if neck and neck.get("z") is not None:
@@ -688,11 +690,7 @@ def snap_eyes(obj, eyes):
     V, _ = _world(obj)
     points = np.array([p for e in eyes.values() for p in [e["inner"], e["outer"]] + e["upper"] + e["lower"]], float)
     wide = max(np.linalg.norm(np.array(e["inner"]) - np.array(e["outer"])) for e in eyes.values())
-    me = obj.data
-    me.calc_loop_triangles()
-    tri = np.empty(len(me.loop_triangles) * 3, np.int32)
-    me.loop_triangles.foreach_get("vertices", tri)
-    tri = tri.reshape(-1, 3)
+    tri = L.triangles(obj)
     lo, hi = points.min(0) - wide, points.max(0) + wide
     inbox = (V[:, 0] > lo[0]) & (V[:, 0] < hi[0]) & (V[:, 2] > lo[2]) & (V[:, 2] < hi[2])
     tri = tri[inbox[tri].all(1)]
@@ -701,7 +699,7 @@ def snap_eyes(obj, eyes):
     used = np.unique(tri)
     remap = np.full(len(V), -1, np.int64)
     remap[used] = np.arange(len(used))
-    tree = BVHTree.FromPolygons([Vector(v) for v in V[used]], [tuple(int(i) for i in t) for t in remap[tri]])
+    tree = BVHTree.FromPolygons(V[used].tolist(), remap[tri].tolist())
 
     def on_face(p):
         best, start = None, p[1] - 3 * wide
