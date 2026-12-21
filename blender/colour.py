@@ -19,6 +19,10 @@
 # blender -b --factory-startup --python colour.py -- <model.glb> <params.json> [<out.glb>]
 #   params.json  {}                       only look: report the skin colour of every material
 #                {"target": [r, g, b]}    (0..1, as on screen) move all skin to this colour and write <out.glb>
+#                {"match": "<material>"}  make every part's skin the same as that part's: its colour, how much light and
+#                                         shade it has, and its shine (roughness)
+#                {"match": ..., "target": [r, g, b]}   the same, but in this colour
+#   The report names each skin's part: Head (where the eyes are), Body (the biggest), Left hand, Right hand.
 # Prints STEP lines while it works, then RESULT {json} or FAIL message.
 import json
 import math
@@ -38,6 +42,7 @@ out = args[2] if len(args) > 2 else None
 with open(params_path, encoding="utf-8") as f:
     P = json.load(f)
 target = P.get("target")
+match = P.get("match")
 
 
 def to_lab(rgb):
@@ -131,6 +136,7 @@ def far(lab, mid):
 
 
 brow = np.inf                               # above this height a loose patch of skin colour is hair
+face_index = None                           # the material the face is on
 refs = {}                                   # material number -> its skin colour, measured where it is surely skin
 neck = None
 info = os.path.join(os.path.dirname(os.path.abspath(src)), "info.json")
@@ -162,6 +168,7 @@ if found:
             near = lab[far(lab, mid) < 0.7]
             mid = np.median(near, 0) if len(near) > 20 else mid
         refs[index] = mid.astype(np.float32)
+        face_index = index
         face = np.zeros(len(V), bool)
         face[tri[on].ravel()] = True
         seeds |= face & (far(colour, mid) < 0.8)
@@ -226,6 +233,71 @@ for index in sorted(pictures):
         share = np.bincount(label[near], minlength=len(V)) / np.maximum(size, 1)
         skin |= skinlike & (vert_mat == index) & (share[label] > 0.6) & (size[label] >= max(6, 0.001 * (vert_mat == index).sum()))
 print("SKIN points with the patches no join line reaches {}".format(int(skin.sum())), flush=True)
+def rough_source(index):
+    """Where a material's roughness comes from: (picture node, colour channel) or (socket, None), or None"""
+    mat = me.materials[index]
+    b = next((x for x in mat.node_tree.nodes if x.type == "BSDF_PRINCIPLED"), None) if mat and mat.use_nodes else None
+    if b is None:
+        return None
+    sock = b.inputs["Roughness"]
+    if not sock.links:
+        return sock, None
+    node, out = sock.links[0].from_node, sock.links[0].from_socket
+    if node.type == "TEX_IMAGE" and node.image:
+        return node, 0
+    if node.type in ("SEPARATE_COLOR", "SEPARATE_RGB") and node.inputs[0].links:
+        pic = node.inputs[0].links[0].from_node
+        if pic.type == "TEX_IMAGE" and pic.image and pic.image.size[0]:
+            return pic, list(node.outputs).index(out)
+    return None
+
+
+rough_pixels = {}
+
+
+def skin_roughness(index, mine):
+    """The middle roughness of a material's skin, or None when it cannot be read"""
+    src = rough_source(index)
+    if src is None:
+        return None
+    node, channel = src
+    if channel is None:
+        return float(node.default_value)
+    if node.image.name not in rough_pixels:
+        rough_pixels[node.image.name] = L.pixels(node.image)
+    px = rough_pixels[node.image.name]
+    h, w = px.shape[:2]
+    at = uv[tri_loops[mine]].reshape(-1, 2)[::max(1, int(mine.sum()) * 3 // 200000)]
+    return float(np.median(px[np.clip((at[:, 1] % 1.0 * h).astype(int), 0, h - 1), np.clip((at[:, 0] % 1.0 * w).astype(int), 0, w - 1), channel]))
+
+
+shine_done = {}
+
+
+def same_shine(s, step):
+    """Moves a skin's roughness by step, only where its skin is; 1 when something changed"""
+    node, channel = rough_source(s["index"])
+    if channel is None:
+        node.default_value = float(np.clip(node.default_value + step, 0, 1))
+        return 1
+    if node.image.name in shine_done:           # a picture shared by two parts is changed once
+        node.image = shine_done[node.image.name]
+        return 0
+    px = rough_pixels[node.image.name].copy()
+    h, w = px.shape[:2]
+    mine = (tri_mat == s["index"]) & (weight[tri].max(1) > 0)
+    cover = np.zeros((h, w, 4), np.float32)
+    L.paint_change(cover, uv[tri_loops[mine]], np.repeat(weight[tri[mine]][..., None], 3, 2))
+    px[..., channel] = np.clip(px[..., channel] + step * cover[..., 0], 0, 1)
+    fresh = bpy.data.images.new(node.image.name + "_Shine", w, h, alpha=True)
+    fresh.colorspace_settings.name = node.image.colorspace_settings.name
+    fresh.pixels.foreach_set(px.ravel())
+    fresh.pack()
+    shine_done[node.image.name] = fresh
+    node.image = fresh
+    return 1
+
+
 tri_skin = skin[tri].all(1) & known
 skins = []
 for index in sorted(pictures):
@@ -238,19 +310,41 @@ for index in sorted(pictures):
         spots = close if len(close) > 100 else spots
     mid = np.median(spots, 0).astype(np.float32)
     rgb = from_lab(mid[None])[0]
-    skins.append({"material": me.materials[index].name, "index": index, "mid": mid,
+    # how much light and shade, and how much colour change, the skin has (the middle two thirds of its colours)
+    some = spots[far(spots, mid) < 1.0]           # every part measured the same way: only the colours of its skin
+    some = some if len(some) > 100 else spots
+    lo, hi = np.percentile(some[::max(1, len(some) // 400000)], [16, 84], axis=0)
+    spread = np.maximum((hi - lo) / 2, 0.3).astype(np.float32)
+    skins.append({"material": me.materials[index].name, "index": index, "mid": mid, "spread": spread,
+                  "centre": V[np.unique(tri[mine])].mean(0), "rough": skin_roughness(index, mine),
                   "rgb": [round(float(v), 4) for v in rgb], "lab": [round(float(v), 1) for v in mid],
                   "share": round(float(tri_area[mine].sum() / tri_area.sum()), 4)})
-    print("SKIN {} Lab {} share of the whole surface {:.3f}".format(skins[-1]["material"], mid.round(1), skins[-1]["share"]), flush=True)
+    print("SKIN {} Lab {} spread {} roughness {} share of the whole surface {:.3f}".format(skins[-1]["material"], mid.round(1), spread.round(1),
+          None if skins[-1]["rough"] is None else round(skins[-1]["rough"], 3), skins[-1]["share"]), flush=True)
 if not skins:
     L.fail("No skin was found on this model.")
-report = [{k: s[k] for k in ("material", "rgb", "lab", "share")} for s in skins]
-if target is None:
+# which part each skin is: the one with the face is the head, the biggest other one the body, the rest are hands
+rest = sorted((s for s in skins if s["index"] != face_index), key=lambda s: -s["share"])
+for s in skins:
+    s["part"] = "Head" if s["index"] == face_index else "Body" if rest and s is rest[0] else None
+for s in rest[1:]:
+    s["part"] = ("Left hand" if s["centre"][0] > 0 else "Right hand") if s["centre"][2] < rest[0]["centre"][2] + 0.1 * height else None
+for k, s in enumerate(skins):
+    s["part"] = s["part"] or "Part %d" % (k + 1)
+    if sum(t["part"] == s["part"] for t in skins) > 1:
+        s["part"] += " %d" % sum(t["part"].startswith(s["part"]) for t in skins[:k + 1])
+report = [{k: s[k] for k in ("material", "part", "rgb", "lab", "share")} for s in skins]
+if target is None and match is None:
     print("RESULT " + json.dumps({"skins": report}), flush=True)
     sys.exit(0)
 
-L.step("Changing the skin colour")
-to_mid = to_lab(np.array([target], np.float32))[0]
+L.step("Changing the skin colour" if match is None else "Making all skin the same")
+ref = None
+if match is not None:
+    ref = next((s for s in skins if s["material"] == match or s["part"] == match), None)
+    if ref is None:
+        L.fail("That part's skin was not found any more. Look at the skin again and pick a part.")
+to_mid = to_lab(np.array([target], np.float32))[0] if target is not None else ref["mid"]
 # how much of the change each point gets: all of it inside the skin, fading out over a few points at its edge
 weight = skin.astype(np.float32)
 all_edges = np.concatenate([tri[:, [0, 1]], tri[:, [1, 2]], tri[:, [2, 0]]])
@@ -259,6 +353,15 @@ for _ in range(2):
     around = (np.bincount(all_edges[:, 0], weight[all_edges[:, 1]], len(V)) + np.bincount(all_edges[:, 1], weight[all_edges[:, 0]], len(V))) / links
     # a little outwards, up to the hairline and the eyelids: the hair itself is kept out pixel by pixel below
     weight = np.maximum(weight, np.minimum(2 * around, 1)).astype(np.float32)
+
+
+def matched(lab, s):
+    """The skin's colours made like the reference skin's: its middle lands on the goal, and its light and shade and its
+    colour change are made as strong as the reference's. In a new colour, the shading grows or shrinks with the light."""
+    ratio = np.clip(ref["spread"] / s["spread"], 0.6, 1.7)
+    shade = float(np.clip(to_mid[0] / max(float(ref["mid"][0]), 1.0), 0.5, 1.5))
+    light = np.clip(to_mid[0] + (lab[..., 0] - s["mid"][0]) * ratio[0] * shade, 0, 100)
+    return np.concatenate([light[..., None], to_mid[1:] + (lab[..., 1:] - s["mid"][1:]) * ratio[1:]], -1)
 
 
 def moved(lab, mid):
@@ -278,8 +381,10 @@ for s in skins:
     if node.image.name in done:             # two materials on one picture: it is changed once
         node.image = done[node.image.name]
         continue
-    if float(np.linalg.norm(to_mid - s["mid"])) < 0.8:
+    if ref is None and float(np.linalg.norm(to_mid - s["mid"])) < 0.8:
         continue                            # already this colour
+    if ref is not None and s is ref and target is None:
+        continue                            # the skin all the others copy
     px = pictures[index]
     h, w = px.shape[:2]
     # the weights drawn into the picture's own layout
@@ -293,7 +398,7 @@ for s in skins:
         part = px[start:start + 512]
         lab = to_lab(part[..., :3])
         mask = mask * np.clip((1.5 - far(lab, s["mid"])) / 0.5, 0, 1)[..., None]      # not the hair, brows or lips inside it
-        part[..., :3] = part[..., :3] * (1 - mask) + from_lab(moved(lab, s["mid"])) * mask
+        part[..., :3] = part[..., :3] * (1 - mask) + from_lab(moved(lab, s["mid"]) if ref is None else matched(lab, s)) * mask
     fresh = bpy.data.images.new(me.materials[index].name + "_Skin", w, h, alpha=True)
     fresh.pixels.foreach_set(px.ravel())
     fresh.pack()
@@ -301,6 +406,16 @@ for s in skins:
     node.image = fresh
     changed += 1
 
+if ref is not None and ref["rough"] is not None:
+    L.step("Making the shine the same")
+    shined = 0
+    for s in skins:
+        if s is ref or s["rough"] is None or abs(s["rough"] - ref["rough"]) < 0.02:
+            continue
+        shined += same_shine(s, ref["rough"] - s["rough"])
+    print("SHINE {} skins changed to roughness {:.2f}".format(shined, ref["rough"]), flush=True)
+
 L.step("Saving the model")
 L.export_glb(model, out)
-print("RESULT " + json.dumps({"skins": report, "changed": changed, "target": [round(float(v), 4) for v in target]}), flush=True)
+print("RESULT " + json.dumps({"skins": report, "changed": changed, "match": ref["part"] if ref is not None else None,
+                              "target": [round(float(v), 4) for v in (target if target is not None else from_lab(to_mid[None])[0])]}), flush=True)

@@ -395,5 +395,5 @@ for name, parent in TEMPLATE:
         bone["tail"] = [round(float(v), 5) for v in tails[name]]
     bones.append(bone)
 with open(out_path, "w", encoding="utf-8") as f:
-    json.dump({"bones": bones}, f)
+    json.dump({"bones": bones, "advanced": True}, f)
 print("RESULT " + json.dumps({"bones": len(bones), "finger_bones": finger_bones, "notes": notes}), flush=True)

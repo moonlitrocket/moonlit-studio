@@ -6,6 +6,8 @@
 # With parts=<file> too, the real eyes the Blink step kept there are put in instead (realeyes.py); parts=new works them out again.
 # With face=<face_parts.npz> it gets the expressions too (Smile, Sad, Angry ...) and a mouth that opens, with teeth and a tongue; face=<json with eyes and mouth> works them out again.
 # With cut the skin and the lower clothes that lie well under other clothes are taken away (layers.py).
+# With only=body or only=clothes just the body or just the clothes are written, each with the whole skeleton, so in
+# another tool the clothes go back onto the body (or onto another body with the same skeleton) and move with it.
 # An output name that ends in .glb writes a GLB instead of an FBX (asked for when there is a blink to put in it).
 #
 # blender -b <posed.blend | clothed.blend> --python export.py -- <out.fbx | out.glb> [blink=<eyes.json>]
@@ -26,7 +28,17 @@ expressions = next((a[5:] for a in rest if a.startswith("face=")), None)
 strengths = next((a[4:] for a in rest if a.startswith("mix=")), None)          # how strong every part of the face moves
 look = next((a[5:] for a in rest if a.startswith("look=")), None)               # the shape of the teeth and the tongue, see teeth.py
 cut = "cut" in rest
-rest = [a for a in rest if a != "cut" and not a.startswith(("blink=", "parts=", "face=", "mix=", "look="))]
+only = next((a[5:] for a in rest if a.startswith("only=")), None)
+rest = [a for a in rest if a != "cut" and not a.startswith(("blink=", "parts=", "face=", "mix=", "look=", "only="))]
+
+
+def wanted(o, arm):
+    """what goes into the file"""
+    if o is arm:
+        return True
+    if arm is None:
+        return o.type == "MESH"
+    return (o.name == "Character" and only != "clothes") or (o.name.startswith("Clothes") and only != "body")
 out_path = rest[0]
 if len(rest) > 1:
     L.step("Reading the model")
@@ -78,7 +90,7 @@ if out_path.lower().endswith(".glb"):
     bpy.ops.object.select_all(action="DESELECT")
     meshes = 0
     for o in bpy.data.objects:
-        if o is arm or o.name == "Character" or o.name.startswith("Clothes") or (arm is None and o.type == "MESH"):
+        if wanted(o, arm):
             o.select_set(True)
             meshes += o.type == "MESH"
     bpy.context.view_layer.objects.active = arm or bpy.context.selected_objects[0]
@@ -101,10 +113,12 @@ for i, image in enumerate(bpy.data.images):
 
 L.step("Writing the FBX")
 arm = bpy.data.objects.get("Skeleton") if len(rest) == 1 else None
+if arm is not None and "root" in arm.data.bones:
+    arm.name = "Armature"           # Unreal leaves out an object of this name, so "root" is the top bone, as in its own skeleton
 bpy.ops.object.select_all(action="DESELECT")
 meshes = 0
 for o in bpy.data.objects:
-    if o is arm or o.name == "Character" or o.name.startswith("Clothes") or (arm is None and o.type == "MESH"):
+    if wanted(o, arm):
         o.select_set(True)
         meshes += o.type == "MESH"
 bpy.context.view_layer.objects.active = arm or bpy.context.selected_objects[0]

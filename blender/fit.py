@@ -14,7 +14,12 @@
 #                 what is inside comes out, and only its thickness and its small folds stay.
 #
 # blender -b <posed.blend> --python fit.py -- <posed.npz> <pose.json> <clothes.glb> <params.json> <out.glb> <out.blend>
-# params.json: {"matrix": [16 numbers, the clothes' three.js world matrix], "mode": "fit" | "place" | "pose", "tight": true | false}
+# params.json: {"matrix": [16 numbers, the clothes' three.js world matrix], "mode": "fit" | "place" | "pose", "tight": true | false,
+#               "kind": "clothes" | "hair" | "hat" | "glasses" | "shoe" | "glove", "side": "l" | "r" (shoes and gloves)}
+# Hair, hats, glasses, shoes and gloves only take bones (and only lie on skin) of their own part of the body: the hair
+# the head, the neck and the shoulders; a hat and glasses the head alone, and they never bend; a left shoe the left leg
+# below the knee (the toes bend), a left glove the left hand and forearm. Fit leaves them exactly where the user put them;
+# Auto place moves them (a shoe also gets the foot's length), but never changes the size of hair, hats or glasses.
 import json
 import os
 import sys
@@ -32,7 +37,11 @@ weights_path, pose_path, clothes_path, params_path, out_glb, out_blend = sys.arg
 with open(params_path, encoding="utf-8") as f:
     P = json.load(f)
 MODE = P.get("mode", "fit")
-TIGHT = bool(P.get("tight")) and MODE == "fit"
+KIND = P.get("kind") if P.get("kind") in ("hair", "hat", "glasses", "shoe", "glove") else "clothes"
+SIDE = "_r" if P.get("side") == "r" else "_l"
+RIGID = KIND in ("hat", "glasses")             # one hard piece: it is only placed, never bent
+LOOSE = 0.05 if KIND in ("hair", "hat") else 1.0    # how much Auto place pulls a piece in to the skin
+TIGHT = bool(P.get("tight")) and MODE == "fit" and KIND in ("clothes", "glove")
 pose = {}
 if os.path.isfile(pose_path):
     with open(pose_path, encoding="utf-8") as f:
@@ -194,15 +203,44 @@ placed = np.array(turn @ page @ turn.inverted())
 C = L.coords(cloth) @ placed[:3, :3].T + placed[:3, 3]
 if np.linalg.det(placed[:3, :3]) < 0:
     cloth.data.flip_normals()
+cloth["kind"] = KIND
+if KIND in ("shoe", "glove"):
+    cloth["side"] = SIDE[1]
 
+
+def own_bones():
+    """The bones a piece of this kind may follow (None: every bone), and the one it follows when no other is near"""
+    if KIND == "clothes":
+        return None, None
+    if KIND in ("hat", "glasses"):
+        mine = [b == "head" for b in names]
+    elif KIND == "hair":
+        mine = [b == "head" or b.startswith(("neck_", "spine_", "clavicle_")) for b in names]
+    elif KIND == "shoe":
+        mine = [b.endswith(SIDE) and b.startswith(("thigh", "calf", "foot", "ball")) for b in names]
+    else:
+        mine = [b.endswith(SIDE) and b.startswith(("lowerarm", "hand", "thumb", "index", "middle", "ring", "pinky")) for b in names]
+    main = {"shoe": "foot" + SIDE, "glove": "hand" + SIDE}.get(KIND, "head")
+    return np.array(mine), names.index(main)
+
+
+MINE, MAIN = own_bones()
+if MINE is not None:
+    # only the skin of its own part counts: a left shoe never lies on the right foot, a glove never on the hip
+    corner_own = MINE[order[:, 0]][tris]
+    ids = np.nonzero(corner_own.sum(1) >= 2)[0]
+    if len(ids) < 20:
+        L.fail("The skeleton has no %s for this piece. Find the skeleton again." % ("head" if MAIN == names.index("head") else "foot" if KIND == "shoe" else "hand"))
+    tree = BVHTree.FromPolygons(Vp.tolist(), tris[ids].tolist())
+    own_skin = np.unique(tris[ids])
 if MODE == "pose":
     L.step("Reading the pose of the clothes")
     pick = C[::max(1, len(C) // 60000)]
     # every bone as a stick from its joint to the next one, with the body's own thickness round it
-    NEXT = {"pelvis": "spine_01", "spine_03": "neck_01", "hand_l": "middle_metacarpal_l", "hand_r": "middle_metacarpal_r"}
+    NEXT = {"root": "pelvis", "pelvis": "spine_01", "spine_03": "neck_01", "spine_05": "neck_01", "hand_l": "middle_metacarpal_l", "hand_r": "middle_metacarpal_r"}
     child = {}
     for n in names:
-        kids = [k for k in names if parent_of[k] == n]
+        kids = [k for k in names if parent_of[k] == n and "twist" not in k]
         child[n] = NEXT[n] if NEXT.get(n) in kids else (kids[0] if kids else None)
     index = {n: i for i, n in enumerate(names)}
 
@@ -299,15 +337,16 @@ if MODE == "pose":
 def find_place():
     """The size and the small move that lay the clothes as close round the posed body as they can"""
     L.step("Finding the best size and place")
-    pick = C[::max(1, len(C) // 2500)]
+    pick = C[::max(1, len(C) // (2500 if KIND == "clothes" else 1000))]      # (a small piece needs fewer points to be judged)
     mid = (pick.min(0) + pick.max(0)) / 2
 
     def cost(a):
         pts = (pick - mid) * np.exp(a[0]) + mid + a[1:]
         signed = nearest(pts)[2]
-        # skin through the cloth costs three times what loose cloth does; far-off cloth (a skirt, a tail) is capped
+        # skin through the cloth costs three times what loose cloth does; far-off cloth (a skirt, a tail) is capped.
+        # Hair and hats are not drawn to the skin (big curls stand far off it): they are only lifted until no skin comes through
         return float(np.mean(np.where(signed < 0, 3 * np.minimum(-signed, 0.05 * height),
-                                      np.minimum(np.abs(signed - GAP), 0.05 * height))))
+                                      LOOSE * np.minimum(np.abs(signed - GAP), 0.05 * height))))
 
     a = np.zeros(4)
     stride = np.array([0.05, 0.02 * height, 0.02 * height, 0.02 * height])
@@ -327,7 +366,20 @@ def find_place():
 
     body_cx, most = float(np.median(Vp[:, 0])), 0.2
     every = C[::max(1, len(C) // 40000)]                # the piece in fine detail: a thin slice of it must not look torn
-    for _ in range(0 if TIGHT else 3):              # (for a tight fit the user has put it on already: only small steps from there)
+    if KIND == "shoe":
+        # as long as the foot, under it, the heel at the heel
+        F = Vp[own_skin][np.isin(order[own_skin, 0], [names.index(b) for b in ("foot" + SIDE, "ball" + SIDE) if b in names])]
+        for _ in range(2):
+            pts = (every - mid) * np.exp(a[0]) + mid + a[1:]
+            long_p = np.percentile(pts[:, 1], 99) - np.percentile(pts[:, 1], 1)
+            if len(F) < 20 or long_p < 1e-6:
+                break
+            a[0] += np.log(float(np.clip(1.1 * (F[:, 1].max() - F[:, 1].min()) / long_p, 0.4, 4.0)))      # (room for the toes)
+            pts = (every - mid) * np.exp(a[0]) + mid + a[1:]
+            a[1] += float((F[:, 0].min() + F[:, 0].max()) / 2 - (pts[:, 0].min() + pts[:, 0].max()) / 2)
+            a[2] += float((F[:, 1].min() + F[:, 1].max()) / 2 - (pts[:, 1].min() + pts[:, 1].max()) / 2)
+            a[3] += float(F[:, 2].min() - 0.004 * height - pts[:, 2].min())
+    for _ in range(0 if TIGHT or KIND != "clothes" else 3):     # (for a tight fit the user has put it on already: only small steps from there)
         pts = (every - mid) * np.exp(a[0]) + mid + a[1:]
         lo, hi = pts[:, 2].min(), pts[:, 2].max()
         z = lo + 0.2 * (hi - lo)
@@ -340,12 +392,15 @@ def find_place():
         a[0] += np.log(grow)
         a[1] += (w[0] + w[1]) / 2 - (g[0] + g[1]) / 2
     tall = (every[:, 2].max() - every[:, 2].min()) * np.exp(a[0])
-    if tall > 1.1 * height or cost(a) > 1.5 * first or not 0.5 < np.exp(a[0]) < 2:
+    if (KIND == "clothes" and tall > 1.1 * height) or cost(a) > 1.5 * first or not 0.5 < np.exp(a[0]) < 2:
         most = 0.1                                         # (and then the size changes little: loose trousers stay long)
         a = np.zeros(4)                                    # the measure went wrong (one leg against a whole pair of trousers,
                                                            # for example): start from where the user put it
     best = cost(a)
     start, begin = float(a[0]), a.copy()
+    if KIND != "clothes":
+        most = 0.0                  # the size is measured (hair, shoes) or the user's: the search likes pieces that hug the skin,
+                                    # so a shoe, a hat or hair would come out too small. It only moves them.
     for _ in range(7):
         moved = True
         while moved:
@@ -401,13 +456,14 @@ def finer():
 
 
 if TIGHT:                       # it need not be put on exactly: the small rest of the placing is done here
+                                # (hair, hats, glasses and shoes stay exactly where the user put them: Auto place moves them)
     a, mid, first, best = find_place()
     if best < first:
         C = (C - mid) * np.exp(a[0]) + mid + a[1:]
 L.set_coords(cloth, C)
 ends = np.empty(len(cloth.data.edges) * 2, np.int64)
 cloth.data.edges.foreach_get("vertices", ends)
-if np.linalg.norm(C[ends[0::2]] - C[ends[1::2]], axis=1).max() > FINE:
+if not RIGID and np.linalg.norm(C[ends[0::2]] - C[ends[1::2]], axis=1).max() > FINE:
     L.step("Making the cloth fine enough to follow the body")
     finer()
     C = L.coords(cloth)
@@ -434,7 +490,8 @@ def spread(values, passes):
 cloth.data.calc_loop_triangles()
 c_tris = np.empty(len(cloth.data.loop_triangles) * 3, np.int64)
 cloth.data.loop_triangles.foreach_get("vertices", c_tris)
-under_cloth(C, c_tris.reshape(-1, 3))
+if KIND == "clothes":
+    under_cloth(C, c_tris.reshape(-1, 3))
 
 
 def tighten(C):
@@ -527,9 +584,9 @@ if TIGHT:
 L.step("Moving the clothes off the skin")
 start = C.copy()
 deep = 0
-loc, face, signed, far = nearest(C)
+loc, face, signed, far = nearest(C) if not RIGID else (None, None, None, None)     # (a hard piece needs no skin under every point)
 again = np.empty(0, np.int64)
-for turn_no in range(3):
+for turn_no in range(0 if RIGID else 3):         # (a hat or glasses stay one hard piece: Fit has put them where nothing comes through)
     if len(again):                          # only what moved has to be measured again
         loc[again], face[again], signed[again], far[again] = nearest(C[again])
     need = np.clip(GAP - signed, 0, None)
@@ -552,28 +609,51 @@ for turn_no in range(3):
 moved = np.linalg.norm(C - start, axis=1)
 
 L.step("Giving the clothes the body's bones")
-if len(again):
-    loc[again], face[again], signed[again], far[again] = nearest(C[again])
-tri = tris[face]
-A, B, Cc = Vp[tri[:, 0]], Vp[tri[:, 1]], Vp[tri[:, 2]]
-v0, v1, v2 = B - A, Cc - A, loc - A
-d00, d01, d11 = (v0 * v0).sum(1), (v0 * v1).sum(1), (v1 * v1).sum(1)
-d20, d21 = (v2 * v0).sum(1), (v2 * v1).sum(1)
-den = np.maximum(d00 * d11 - d01 * d01, 1e-30)
-bv = np.clip((d11 * d20 - d01 * d21) / den, 0, 1)
-bw = np.clip((d00 * d21 - d01 * d20) / den, 0, 1)
-bary = np.stack([np.clip(1 - bv - bw, 0, 1), bv, bw], 1)
-bary /= bary.sum(1, keepdims=True)
-dense = np.zeros((len(V), len(names)), np.float32)
-np.put_along_axis(dense, order, top.astype(np.float32), 1)
-W = np.zeros((count, len(names)), np.float32)
-for k in range(3):
-    W += bary[:, k, None].astype(np.float32) * dense[tri[:, k]]
-del dense
-W = spread(W, 6)
-c_order = np.argsort(-W, axis=1)[:, :4]
-c_top = np.take_along_axis(W, c_order, 1).astype(np.float64)
-c_top /= np.maximum(c_top.sum(1, keepdims=True), 1e-12)
+
+
+def weights():
+    """Every clothes point takes the bone weights of the skin under it (only its own part's bones for hair, shoes and
+    gloves). Gives the four strongest bones of every point, and how much each counts"""
+    if RIGID:                                       # a hat or glasses: the head alone
+        return np.full((count, 4), MAIN, np.int64), np.tile([1.0, 0.0, 0.0, 0.0], (count, 1))
+    if len(again):
+        loc[again], face[again], signed[again], far[again] = nearest(C[again])
+    tri = tris[face]
+    A, B, Cc = Vp[tri[:, 0]], Vp[tri[:, 1]], Vp[tri[:, 2]]
+    v0, v1, v2 = B - A, Cc - A, loc - A
+    d00, d01, d11 = (v0 * v0).sum(1), (v0 * v1).sum(1), (v1 * v1).sum(1)
+    d20, d21 = (v2 * v0).sum(1), (v2 * v1).sum(1)
+    den = np.maximum(d00 * d11 - d01 * d01, 1e-30)
+    bv = np.clip((d11 * d20 - d01 * d21) / den, 0, 1)
+    bw = np.clip((d00 * d21 - d01 * d20) / den, 0, 1)
+    bary = np.stack([np.clip(1 - bv - bw, 0, 1), bv, bw], 1)
+    bary /= bary.sum(1, keepdims=True)
+    cols = np.arange(len(names)) if MINE is None else np.nonzero(MINE)[0]          # (only the bones it may have: less to carry)
+    dense = np.zeros((len(V), len(names)), np.float32)
+    np.put_along_axis(dense, order, top.astype(np.float32), 1)
+    dense = dense[:, cols]
+    W = np.zeros((count, len(cols)), np.float32)
+    for k in range(3):
+        W += bary[:, k, None].astype(np.float32) * dense[tri[:, k]]
+    del dense
+    if MINE is not None:
+        main = int(np.nonzero(cols == MAIN)[0][0])
+        if KIND == "hair":                          # all of the hair above the base of the skull goes with the head alone
+            k = np.clip((C[:, 2] - world["head"][2, 3]) / (0.03 * height) + 1, 0, 1).astype(np.float32)
+            W *= (1 - k)[:, None]
+            W[:, main] += k
+        W[W.sum(1) < 1e-6, main] = 1
+    W = spread(W, 6)
+    pick = np.argsort(-W, axis=1)[:, :4]
+    strength = np.take_along_axis(W, pick, 1).astype(np.float64)
+    if pick.shape[1] < 4:                           # (a piece with fewer than four bones of its own)
+        pick = np.pad(pick, ((0, 0), (0, 4 - pick.shape[1])), mode="edge")
+        strength = np.pad(strength, ((0, 0), (0, 4 - strength.shape[1])))
+    strength /= np.maximum(strength.sum(1, keepdims=True), 1e-12)
+    return cols[pick], strength
+
+
+c_order, c_top = weights()
 
 L.step("Binding the clothes to the skeleton")
 Mc = blend(c_order, c_top)
@@ -595,6 +675,8 @@ cloth.modifiers.new("Skeleton", "ARMATURE").object = arm
 import layers
 if len(layers.pieces()) > 1:
     L.step("Putting it under the other clothes" if P.get("under") else "Putting it over the other clothes")
+if KIND == "glove" or (KIND == "shoe" and not P.get("under")):
+    cloth["stay_top"] = True                        # clothes put on later still go under it
 layers.wear(cloth, str(P.get("title", "")), bool(P.get("under")), body)
 
 L.step("Saving the model")

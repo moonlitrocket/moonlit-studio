@@ -23,10 +23,9 @@ import studio_lib as L
 
 model_path, skeleton_path, out_path = sys.argv[sys.argv.index("--") + 1:][:3]
 with open(skeleton_path, encoding="utf-8") as f:
-    joints = json.load(f)["bones"]
-names = [j["name"] for j in joints]
-head = {j["name"]: np.array(j["head"], float) for j in joints}
-FIRST = {"pelvis": "spine_01", "spine_03": "neck_01", "hand_l": "middle_metacarpal_l", "hand_r": "middle_metacarpal_r"}
+    data = json.load(f)
+joints = data["bones"]
+FIRST = {"root": "pelvis", "pelvis": "spine_01", "spine_03": "neck_01", "spine_05": "neck_01", "hand_l": "middle_metacarpal_l", "hand_r": "middle_metacarpal_r"}
 
 L.step("Reading the character")
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -36,11 +35,57 @@ count = len(V)
 height = float(V[:, 2].max() - V[:, 2].min())
 
 
+def advanced(joints):
+    """The advanced skeleton, named like Unreal's own: the same joints the user placed, and more bones worked out from them:
+    a root on the floor, five spine bones along the line of the three placed, a second neck bone, and two twist bones in
+    every upper arm, forearm, thigh and calf. A limb bone keeps the first third of its limb, the twist bones the rest
+    (twist_01 is the one at the far end), so the skin can turn bit by bit along the limb."""
+    at = {j["name"]: np.array(j["head"], float) for j in joints}
+    out = [{"name": "root", "parent": None, "head": [float(at["pelvis"][0]), float(at["pelvis"][1]), float(V[:, 2].min())]}] if "pelvis" in at else []
+    spine = [at[k] for k in ("spine_01", "spine_02", "spine_03", "neck_01") if k in at]
+    if len(spine) == 4:
+        step = np.linalg.norm(np.diff(spine, axis=0), axis=1)
+        reach = np.concatenate([[0], np.cumsum(step)])
+        places = [np.array([np.interp(t * reach[-1], reach, [p[a] for p in spine]) for a in range(3)]) for t in np.arange(5) / 5]
+    for j in joints:
+        j = dict(j)
+        name = j["name"]
+        if name == "pelvis" and out:
+            j["parent"] = "root"
+        if len(spine) == 4 and name in ("spine_01", "spine_02", "spine_03"):
+            j["head"] = places[int(name[-1]) - 1].tolist()
+        if len(spine) == 4 and (name == "neck_01" or name.startswith("clavicle_")):
+            j["parent"] = "spine_05"
+        if name == "head" and "neck_01" in at:
+            j["parent"] = "neck_02"
+        out.append(j)
+        if name == "spine_03" and len(spine) == 4:
+            out += [{"name": "spine_04", "parent": "spine_03", "head": places[3].tolist()},
+                    {"name": "spine_05", "parent": "spine_04", "head": places[4].tolist()}]
+        if name == "neck_01" and "head" in at:
+            out.append({"name": "neck_02", "parent": "neck_01", "head": ((at["neck_01"] + at["head"]) / 2).tolist()})
+        for limb, end in (("upperarm", "lowerarm"), ("lowerarm", "hand"), ("thigh", "calf"), ("calf", "foot")):
+            side = name[-2:]
+            if name == limb + side and end + side in at:
+                a, b = at[name], at[end + side]
+                third = lambda k: (a + (b - a) * k / 3).tolist()
+                j["tail"] = third(1)
+                out += [{"name": "%s_twist_02%s" % (limb, side), "parent": name, "head": third(1), "tail": third(2)},
+                        {"name": "%s_twist_01%s" % (limb, side), "parent": name, "head": third(2), "tail": b.tolist()}]
+    return out
+
+
+if data.get("advanced"):
+    joints = advanced(joints)
+names = [j["name"] for j in joints]
+head = {j["name"]: np.array(j["head"], float) for j in joints}
+
+
 def bone_end(j):
     """Where a bone points: its own tip when the joint finder measured one, else the next joint down the limb"""
     if "tail" in j and np.linalg.norm(np.array(j["tail"]) - head[j["name"]]) > 1e-4:
         return np.array(j["tail"], float)
-    kids = [k["name"] for k in joints if k["parent"] == j["name"]]
+    kids = [k["name"] for k in joints if k["parent"] == j["name"] and "twist" not in k["name"]]
     if kids:
         return head[FIRST[j["name"]]] if FIRST.get(j["name"]) in kids else head[kids[0]]
     up = head[j["name"]] - head[j["parent"]] if j["parent"] in head else np.array([0, 0, 1.0])
@@ -65,6 +110,7 @@ def make_skeleton(name, straight):
             if np.linalg.norm(end - head[j["name"]]) < 0.004 * height:
                 end = head[j["name"]] + np.array([0, 0, 0.004 * height])
             bone.tail = Vector(end)
+            bone.use_deform = j["name"] != "root"          # (the root moves the whole character, never a part of the skin)
         if j["parent"] in made:
             bone.parent = made[j["parent"]]
             bone.use_connect = False
@@ -133,7 +179,7 @@ def skull_follows_head():
     if "head" not in column or "neck_01" not in column:
         return
     H, N = head["head"], head["neck_01"]
-    own = column["head"], column["neck_01"]
+    own = tuple(column[k] for k in ("head", "neck_02", "neck_01") if k in column)
     near = PW[:, own].sum(1) > .5
     Q = P[near]
     tall = Q[:, 2].max() - H[2]

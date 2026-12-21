@@ -45,6 +45,12 @@
   #te-which button { flex:1; }
   #cl-how { display:grid; grid-template-columns:1fr 1fr; margin:12px 0 4px; }
   #cl-how button { flex:1; }
+  #cl-kind { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin:6px 0 4px; }
+  #cl-kind button, #cl-shoe button { display:flex; flex-direction:column; align-items:center; gap:3px; padding:7px 4px 6px; font-size:12.5px; }
+  #cl-kind svg { width:30px; height:30px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
+  #cl-side, #cl-shoe { display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-top:8px; }
+  #cl-shoe svg { width:74px; height:66px; }
+  #cl-kind-note { display:block; margin-top:6px; }
   .te-row { margin-bottom:8px; }
   .te-row label b { float:right; font-weight:600; color:var(--text); }
   #fa-teeth-box h2 { margin-top:14px; }
@@ -60,6 +66,9 @@
   .check { display:flex; gap:8px; align-items:center; color:var(--text); }
   #help { position:absolute; right:14px; top:14px; width:210px; background:rgba(15,21,40,.94); border:1px solid var(--line); border-radius:10px; padding:10px 12px 12px; font-size:12.5px; line-height:1.45; color:var(--dim); z-index:5; }
   #help svg { display:block; width:100%; height:auto; margin-bottom:8px; border-radius:6px; background:#0b1020; }
+  #help.wide { width:250px; }
+  #help img { display:block; width:100%; height:auto; margin-bottom:8px; border-radius:6px; cursor:zoom-in; }
+  #help-more { width:100%; margin-top:8px; padding:6px 8px; font-size:12.5px; }
   #help b { display:block; color:var(--text); font-size:13px; margin-bottom:3px; }
   #help-x, #help-open { position:absolute; right:14px; top:14px; width:26px; height:26px; padding:0; border-radius:13px; z-index:6; }
   #help-x { right:6px; top:6px; width:22px; height:22px; background:none; border:none; color:var(--dim); font-size:16px; }
@@ -77,6 +86,11 @@
   .tabs { flex-wrap:wrap; }
   .swatch { width:44px; height:44px; border-radius:50%; border:2px solid var(--line); padding:0; flex:none !important; }
   .swatch.on { border-color:#fff; box-shadow:0 0 0 2px var(--go); }
+  #swatches { display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-bottom:4px; }
+  .skin-part { display:flex; align-items:center; gap:8px; padding:7px 9px; text-align:left; }
+  .skin-part small { margin:0 0 0 auto; color:var(--dim); }
+  .skin-part.on { border-color:var(--go); background:#22377f; }
+  .swatch-dot { width:22px; height:22px; border-radius:50%; border:2px solid rgba(255,255,255,.6); flex:none; }
   #chosen { width:100%; height:26px; border-radius:6px; border:1px solid var(--line); }
   #find-bones { width:100%; background:#5b46b8; border-color:#7a64dc; font-weight:600; padding:10px; }
   #apply-colour { width:100%; background:var(--go); border-color:var(--go); font-weight:600; padding:10px; }
@@ -278,13 +292,15 @@
     </div>
 
     <div class="panel hide" id="tab-colour">
-      <div class="note">After the head and hands are joined: one skin colour for the whole character. Hair, eyes and clothes stay as they are.</div>
+      <div class="note">After the head and hands are joined: makes the skin of every part the same. The same colour, the same light and shade, and the same shine. Hair, eyes, lips and clothes stay as they are.</div>
       <div class="note" id="colour-note"></div>
-      <div class="row" id="swatches"></div>
-      <label class="check">Your own colour <input type="color" id="pick" value="#e2b08f"></label>
-      <div><label>The colour all skin will get</label><div id="chosen"></div></div>
-      <button id="apply-colour" disabled>Apply to all skin</button>
-      <button id="undo-colour" class="hide">Undo the last colour change</button>
+      <label>Every part copies the skin of</label>
+      <div id="swatches"></div>
+      <label class="check" style="margin-top:8px"><input type="checkbox" id="own-colour"> In my own colour <input type="color" id="pick" value="#e2b08f"></label>
+      <small style="margin-top:0">The light and shade still come from the part picked above.</small>
+      <div><label>The skin every part will get</label><div id="chosen"></div></div>
+      <button id="apply-colour" disabled>Make all skin the same</button>
+      <button id="undo-colour" class="hide">Undo the last change</button>
       <a class="dl" href="/files/body/model.glb?download=character.glb">Download the character (GLB)</a>
     </div>
 
@@ -294,6 +310,9 @@
       <div class="note" id="bones-note"></div>
       <div id="bones-tools" class="hide">
         <div class="note good" id="joint-name">Click a joint (a dot) to move it.</div>
+        <button id="bones-guide" class="quiet" style="margin-top:8px;width:100%">Where each joint goes, with pictures</button>
+        <label class="check" style="margin-top:10px"><input type="checkbox" id="bones-advanced"> Advanced skeleton (better for Unreal)</label>
+        <small style="margin-top:0">Adds a root on the floor, five spine bones, a second neck bone and twist bones in the arms and legs, worked out from the same dots. The forearm then turns with the wrist. Off: a lighter skeleton for other tools.</small>
         <label class="check" style="margin-top:8px"><input type="checkbox" id="bones-mirror" checked> Move the same joint on the other side too</label>
         <label class="check" style="margin-top:4px"><input type="checkbox" id="bones-follow"> The joints below it follow (elbow moves the wrist and fingers)</label>
       </div>
@@ -316,12 +335,20 @@
     </div>
 
     <div class="panel hide" id="tab-clothes">
-      <div class="note">Drop one piece of clothing, then press the buttons from top to bottom: Auto place puts it over the body, Bend turns the arms and legs into the clothes' pose, Fit puts it on.</div>
+      <div class="note">Drop one piece, say what it is, then press the buttons from top to bottom: Auto place puts it over the body, Bend turns the arms and legs into the clothes' pose, Fit puts it on. Shoes and gloves come one at a time: the left one, then the right one.</div>
       <div class="note" id="clothes-note"></div>
-      <div class="drop" id="drop-clothes"><b>Drop a piece of clothing here</b><small>GLB, or FBX / OBJ with its pictures</small></div>
+      <div class="drop" id="drop-clothes"><b>Drop a piece of clothing here</b><small>Clothes, hair, a hat, glasses, one shoe or one glove. GLB, or FBX / OBJ with its pictures</small></div>
       <input type="file" id="file-clothes" multiple class="hide">
       <div class="lib hide" id="lib-clothes"><h2>Or pick one from the library</h2><div class="grid"></div></div>
       <div id="clothes-tools" class="hide">
+        <label style="margin-top:6px">What is this piece?</label>
+        <div id="cl-kind" role="radiogroup" aria-label="What the piece is"><button data-kind="clothes" role="radio"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M10 5l-6 4 3 5 3-2v13h12V12l3 2 3-5-6-4c-1 2-3 3-6 3s-5-1-6-3z"/></svg>Clothes</button><button data-kind="hair" role="radio"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M7 24c-2-6-1-13 4-16 4-2 9-2 12 1 3 3 3 9 2 15"/><path d="M11 13c3 1 7 0 10-3"/><path d="M10 15v9M22 14v10"/></svg>Hair</button><button data-kind="hat" role="radio"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 21c3 2 23 2 26 0"/><path d="M8 20c0-6 1-11 8-11s8 5 8 11"/><path d="M8 17h16"/></svg>Hat</button><button data-kind="glasses" role="radio"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="9" cy="17" r="5"/><circle cx="23" cy="17" r="5"/><path d="M14 16c1-1 3-1 4 0M4 16l-2-5M28 16l2-5"/></svg>Glasses</button><button data-kind="shoe" role="radio"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 9v14h23c1-4-2-6-7-7l-5-2-2-5z"/><path d="M5 20h23M14 12l3 1M15 15l3 1"/></svg>Shoe</button><button data-kind="glove" role="radio"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M10 29V19l-3-5c-1-2 1-3 2-2l3 4V7c0-2 3-2 3 0v6V5c0-2 3-2 3 0v8V7c0-2 3-2 3 0v7-4c0-2 3-2 3 0v10c0 4-2 6-4 9"/></svg>Glove</button></div>
+        <div id="cl-side" class="hide" role="radiogroup" aria-label="Which side"><button data-side="l" role="radio">Left</button><button data-side="r" role="radio">Right</button></div>
+        <small id="cl-kind-note"></small>
+        <div id="cl-shoe-box" class="hide">
+          <label style="margin-top:10px">The shoe and the trousers</label>
+          <div id="cl-shoe" role="radiogroup" aria-label="The shoe and the trousers"><button data-where="over" role="radio"><svg viewBox="0 0 74 66" aria-hidden="true"><path d="M24 2h22l1 30H25z" fill="#5a6b9a" stroke="#c9d4ff" stroke-width="1.5"/><path d="M22 22h28v26h16c5 0 7 4 7 9v5H20z" fill="#9a6a3c" stroke="#f2d2a8" stroke-width="1.5"/></svg>Shoe over the trousers</button><button data-where="under" role="radio"><svg viewBox="0 0 74 66" aria-hidden="true"><path d="M22 34h28v14h16c5 0 7 4 7 9v5H20z" fill="#9a6a3c" stroke="#f2d2a8" stroke-width="1.5"/><path d="M24 2h22l4 44H20z" fill="#5a6b9a" stroke="#c9d4ff" stroke-width="1.5"/></svg>Trousers over the shoe</button></div>
+        </div>
         <div class="row" style="margin-top:10px"><button id="cl-move" class="on">Move</button><button id="cl-turn">Turn</button><button id="cl-size">Size</button></div>
         <button id="cl-auto" style="margin-top:8px">Auto place (finish the placing for me)</button>
         <button id="cl-pose" style="margin-top:8px">Bend the body into the clothes' pose</button>
@@ -422,6 +449,7 @@
         <small>For a cartoon or a creature: drag every dot that is in the wrong place. The blue dots are a guess by the studio. The ones you moved turn yellow and stay where you put them. Then press Make again.</small>
         <label class="check" style="margin-top:8px"><input type="checkbox" id="fa-mirror" checked> Move the same point on the other side too</label>
         <button id="fa-guess" class="quiet" style="margin:8px 0;width:100%">Forget my points and guess again</button>
+        <button id="fa-guide" class="quiet" style="margin-bottom:8px;width:100%">Where each point goes, with pictures</button>
       </div>
       <button id="fa-make" class="main">Make the expressions</button>
       <button id="fa-back" class="quiet hide" style="margin-top:8px;width:100%">Back without changes</button>
@@ -465,6 +493,12 @@
       <button id="get-fbx" class="hide">Download as FBX (for Unreal and other tools)</button>
       <a class="dl hide" id="get-body" href="/files/body/model.glb?download=character.glb">Download the body only, without a skeleton (GLB)</a>
       <button id="get-body-fbx" class="fbx hide" data-what="body">Download the body only as FBX</button>
+      <div class="box hide" id="apart-box">
+        <h2>The body and the clothes apart</h2>
+        <small style="display:block;margin-bottom:8px">Two files with the same skeleton. In Unreal or another tool the clothes go back onto the body and move with it, and you can change clothes there. Nothing is cut away from the body.</small>
+        <div class="row"><button class="apart" data-what="rigbody" data-format="fbx">Body (FBX)</button><button class="apart" data-what="rigbody" data-format="glb">Body (GLB)</button></div>
+        <div class="row" style="margin-top:6px"><button class="apart" data-what="clothes" data-format="fbx">Clothes (FBX)</button><button class="apart" data-what="clothes" data-format="glb">Clothes (GLB)</button></div>
+      </div>
     </div>
 
     <div class="panel hide" id="tab-part">
@@ -569,7 +603,7 @@
     <div id="tools"><button id="view-front" data-i="front" title="See the front">Front</button><button id="view-side" data-i="side" title="See the side">Side</button><button id="view-back" data-i="back" title="See the back">Back</button><span class="bar"></span><label class="tool" data-i="grid" title="Show grid lines"><input type="checkbox" id="grid">Grid</label><label class="tool" data-i="image" title="Show reference pictures"><input type="checkbox" id="ref">Reference</label><span class="bar"></span><button id="detail" data-i="detail" aria-haspopup="true" aria-expanded="false" title="How detailed the view is">Detail</button><span class="note" id="grid-note"></span></div>
     <div id="detail-menu" class="hide" role="radiogroup" aria-label="How detailed the view is"></div>
     <div id="load" role="status" aria-live="polite"><div id="load-card"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="42" fill="none" stroke="#28324f" stroke-width="2"/><path d="M57 27a25 25 0 1 0 17 34A20 20 0 0 1 57 27z" fill="#eef1f7"/><g class="orbit"><path d="M50 8a42 42 0 0 1 42 42" fill="none" stroke="#3a66ff" stroke-width="3" stroke-linecap="round"/><circle cx="92" cy="50" r="5.5" fill="#7aa2ff"/></g></svg><b id="load-title">Opening your project</b><div id="load-step"></div><div id="load-time"></div></div></div>
-    <div id="status"></div><div id="help"><button id="help-x" title="Hide this help">×</button><div id="help-pic"></div><b id="help-title"></b><div id="help-text"></div></div><button id="help-open" class="hide" title="How to do this step">?</button></div>
+    <div id="status"></div><div id="help"><button id="help-x" title="Hide this help">×</button><div id="help-pic"></div><b id="help-title"></b><div id="help-text"></div><button id="help-more" class="hide">Show me where, with pictures</button></div><button id="help-open" class="hide" title="How to do this step">?</button></div>
 </div>
 
 <script type="module">
@@ -1132,7 +1166,14 @@ async function loaded(slot, data) {
   const name = NAMES[slot];
   {
     say(`Showing the ${name}…`);
-    if (slot === "clothes") { await showCloth(data); drawClothesTab(); say("Put the clothes over the body (Move, Turn, Size or Auto place), then press Fit."); return; }
+    if (slot === "clothes") {
+      const g = guessKind(data.name);
+      clothKind = g.kind; clothSide = g.side; clothWhere = "over"; clothHow = clothKind === "glove" ? "tight" : "normal"; drawHow(); drawWhere();
+      await showCloth(data); drawClothesTab();
+      say(clothKind === "clothes" ? "Put the clothes over the body (Move, Turn, Size or Auto place), then press Fit."
+        : `This looks like ${{ hair: "hair", hat: "a hat", glasses: "glasses", shoe: "a shoe", glove: "a glove" }[clothKind]}: change it under "What is this piece?" if not, then press Fit.`);
+      return;
+    }
     await showSlot(slot, data);
     show(true);
     if (slot === "body") say("Body loaded. Now open the Head, Left hand or Right hand step and drop that part.");
@@ -1598,13 +1639,13 @@ const HELP = {
     '<rect x="14" y="52" width="70" height="20" rx="10" fill="#3a4150"/><path d="M104 50h22c8 0 14 5 14 12s-6 12-14 12h-22z" fill="#e0a070"/><rect x="118" y="38" width="7" height="16" rx="3" fill="#e0a070"/><path d="M100 62H88m7-6-7 6 7 6" stroke="#3d8bfd" stroke-width="3" fill="none"/>'],
   hand_right: ["The right hand", "The same for the other hand. Press Match the other hand to get the same size and place.",
     '<rect x="76" y="52" width="70" height="20" rx="10" fill="#3a4150"/><path d="M56 50H34c-8 0-14 5-14 12s6 12 14 12h22z" fill="#e0a070"/><rect x="35" y="38" width="7" height="16" rx="3" fill="#e0a070"/><path d="M60 62h12m-7-6 7 6-7 6" stroke="#3d8bfd" stroke-width="3" fill="none"/>'],
-  colour: ["The skin colour", "Pick one of the skin colours found, or your own, then press Apply to all skin. Hair, eyes and clothes stay.",
+  colour: ["The skin", "Pick the part whose skin all the others copy (the head is picked for you), then press Make all skin the same. Hair, eyes and clothes stay.",
     '<circle cx="80" cy="40" r="20" fill="#e0a070"/><path d="M60 36c0-30 40-30 40 0-8-12-32-12-40 0z" fill="#5a3a2a"/><g stroke="#15171c" stroke-width="2"><circle cx="35" cy="95" r="12" fill="#f0c8a8"/><circle cx="65" cy="95" r="12" fill="#d99a70"/><circle cx="95" cy="95" r="12" fill="#a0653f"/><circle cx="125" cy="95" r="12" fill="#5c3822"/></g>'],
   blink: ["The blink", "Drag the points, or click one and use its arrows: the blue line goes on the upper lid, the orange line on the lower lid.",
     '<path d="M30 62c20-30 80-30 100 0-20 22-80 22-100 0z" fill="#f4f4f4"/><circle cx="80" cy="60" r="15" fill="#7a5a30"/><circle cx="80" cy="60" r="7" fill="#111"/><path d="M30 62c20-30 80-30 100 0" stroke="#4da3ff" stroke-width="4" fill="none"/><path d="M30 62c20 22 80 22 100 0" stroke="#ff9f43" stroke-width="4" fill="none"/><g fill="#4da3ff"><circle cx="53" cy="44" r="5"/><circle cx="80" cy="39" r="5"/><circle cx="107" cy="44" r="5"/></g><g fill="#ff9f43"><circle cx="53" cy="75" r="5"/><circle cx="80" cy="79" r="5"/><circle cx="107" cy="75" r="5"/></g><g fill="#ffd34d"><circle cx="30" cy="62" r="5"/><circle cx="130" cy="62" r="5"/></g><path d="M80 18v20m-6-7 6 7 6-7" stroke="#4da3ff" stroke-width="3" fill="none"/>'],
   face: ["The expressions", "Press Make the expressions, then press one to see it. The sliders below make each part of the face move less or more. On a cartoon face, put the face points right first.",
     '<circle cx="48" cy="62" r="30" fill="#e0a070"/><path d="M34 70c8 12 20 12 28 0" stroke="#5a2a22" stroke-width="4" fill="none" stroke-linecap="round"/><circle cx="38" cy="55" r="3.500" fill="#222"/><circle cx="58" cy="55" r="3.500" fill="#222"/><circle cx="114" cy="62" r="30" fill="#e0a070"/><path d="M100 80c8-11 20-11 28 0" stroke="#5a2a22" stroke-width="4" fill="none" stroke-linecap="round"/><circle cx="104" cy="58" r="3.500" fill="#222"/><circle cx="124" cy="58" r="3.500" fill="#222"/><path d="M98 50l10-5M130 50l-10-5" stroke="#5a3a2a" stroke-width="3" stroke-linecap="round"/>'],
-  skeleton: ["The skeleton", "Press Find the skeleton. If a joint is in the wrong place, click it and move it.",
+  skeleton: ["The skeleton", "Press Find the skeleton. Every dot goes inside the body, in the middle, where it bends. Check from the side too, and click a dot to move it.",
     '<path d="M80 26v48M52 44h56M80 74l-16 34M80 74l16 34M52 44l-10 30M108 44l10 30" stroke="#3a4150" stroke-width="7" stroke-linecap="round" fill="none"/><g fill="#3d8bfd"><circle cx="80" cy="18" r="7"/><circle cx="80" cy="44" r="4"/><circle cx="52" cy="44" r="4"/><circle cx="108" cy="44" r="4"/><circle cx="42" cy="74" r="4"/><circle cx="118" cy="74" r="4"/><circle cx="80" cy="74" r="4"/><circle cx="64" cy="108" r="4"/><circle cx="96" cy="108" r="4"/></g>'],
   pose: ["The pose", "Click a joint and turn it with the rings to bend the body.",
     '<path d="M80 26v48M52 44h56M80 74l-16 34M80 74l16 34M52 44l-10 30M108 44l24-18" stroke="#3a4150" stroke-width="7" stroke-linecap="round" fill="none"/><circle cx="80" cy="18" r="7" fill="#3a4150"/><circle cx="108" cy="44" r="5" fill="#3d8bfd"/><path d="M126 50a20 20 0 0 0-6-24" stroke="#ffd34d" stroke-width="3" fill="none"/><path d="M116 30l4-5 5 5" stroke="#ffd34d" stroke-width="3" fill="none"/>'],
@@ -1614,15 +1655,24 @@ const HELP = {
     '<path d="M80 22v48m-16-16 16 16 16-16" stroke="#39b980" stroke-width="6" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M40 82v18h80V82" stroke="#3a4150" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round"/>'],
 };
 let helpShown = localStorage.getItem("studio-help") !== "off";
+// the steps with a how-to page (guide/<name>.html) and a real picture on the card (guide/help_<name>.jpg)
+const GUIDES = { blink: "blink", face: "face", skeleton: "skeleton" };
+const openGuide = () => { if (GUIDES[tab]) window.open("/guide/" + GUIDES[tab], "_blank"); };
 function drawHelp() {
   const h = HELP[tab];
   $("help").classList.toggle("hide", !helpShown || !h);
   $("help-open").classList.toggle("hide", helpShown || !h);
   if (!h) return;
-  $("help-pic").innerHTML = '<svg viewBox="0 0 160 124" xmlns="http://www.w3.org/2000/svg">' + h[2] + "</svg>";
+  const guide = GUIDES[tab];
+  $("help").classList.toggle("wide", !!guide);
+  $("help-more").classList.toggle("hide", !guide);
+  $("help-pic").innerHTML = guide ? `<img src="/guide/help_${guide}.jpg" alt="Where the points go" title="Click to see the guide with pictures">`
+    : '<svg viewBox="0 0 160 124" xmlns="http://www.w3.org/2000/svg">' + h[2] + "</svg>";
   $("help-title").textContent = h[0];
   $("help-text").textContent = h[1] + " " + HELP_MOUSE;
 }
+$("help-pic").onclick = openGuide;
+$("help-more").onclick = openGuide;
 $("help-x").onclick = () => { helpShown = false; localStorage.setItem("studio-help", "off"); drawHelp(); };
 $("help-open").onclick = () => { helpShown = true; localStorage.setItem("studio-help", "on"); drawHelp(); };
 
@@ -1818,6 +1868,8 @@ function blinkGaze(v) {
 }
 $("bl-gaze").oninput = () => blinkGaze($("bl-gaze").value / 100);
 $("bl-guide").onclick = () => window.open("/guide/blink", "_blank");
+$("fa-guide").onclick = () => window.open("/guide/face", "_blank");
+$("bones-guide").onclick = () => window.open("/guide/skeleton", "_blank");
 function drawBlinkTab() {
   const on = tab === "blink", made = !!(blink && blink.made), playing = on && made && !blinkEditing && !!blinkHead;
   blinkGroup.visible = on && !playing && !!blinkEyes;
@@ -2561,25 +2613,28 @@ renderer.domElement.addEventListener("pointermove", e => {
 for (const name of ["pointerup", "pointercancel"]) renderer.domElement.addEventListener(name, () => { if (faceDrag) { faceDrag = null; orbit.enabled = true; } });
 
 // ---------------------------------------------------------------- the colour tab (one skin colour for everything)
-let skins = null;                  // the skin colours found on the body as it is now (null: not looked yet)
-let target = null;                 // the colour picked: [r, g, b], 0..1
+let skins = null;                  // the skins found on the body as it is now: [{ material, part, rgb, share }] (null: not looked yet)
+let target = null;                 // the own colour: [r, g, b], 0..1
+let matchSkin = null;              // the material whose skin every part copies
 const hex = c => "#" + c.map(v => Math.round(Math.min(Math.max(v, 0), 1) * 255).toString(16).padStart(2, "0")).join("");
+const ownColour = () => $("own-colour").checked && target;
 function drawColour() {
   const box = $("swatches");
   box.innerHTML = "";
   for (const s of skins || []) {
     const b = document.createElement("button");
-    b.className = "swatch" + (target && hex(target) === hex(s.rgb) ? " on" : "");
-    b.style.background = hex(s.rgb);
-    b.title = `${Math.round(s.share * 100)}% of the character`;
-    b.onclick = () => { target = s.rgb; $("pick").value = hex(s.rgb); drawColour(); };
+    b.className = "skin-part" + (s.material === matchSkin ? " on" : "");
+    b.innerHTML = `<span class="swatch-dot" style="background:${hex(s.rgb)}"></span><span>${s.part}</span><small>${Math.round(s.share * 100)}%</small>`;
+    b.title = `${s.part}: ${Math.round(s.share * 100)}% of the character's surface`;
+    b.onclick = () => { matchSkin = s.material; drawColour(); };
     box.appendChild(b);
   }
-  $("colour-note").textContent = skins === null ? "Looking for the skin colours…"
-    : skins.length ? "The skin colours on the character now, biggest part first. Click the one every part should have, or choose your own colour."
+  const ref = (skins || []).find(s => s.material === matchSkin);
+  $("colour-note").textContent = skins === null ? "Looking for the skin of every part…"
+    : skins.length ? "The skin of each part as it is now. Click the one all the others should copy."
     : "No skin was found on this character.";
-  $("chosen").style.background = target ? hex(target) : "transparent";
-  $("apply-colour").disabled = busy || !target;
+  $("chosen").style.background = ownColour() ? hex(target) : ref ? hex(ref.rgb) : "transparent";
+  $("apply-colour").disabled = busy || !ref || skins.length < (ownColour() ? 1 : 2);
   $("undo-colour").classList.toggle("hide", !canUndoColour);
   $("undo-colour").disabled = busy;
 }
@@ -2588,21 +2643,27 @@ async function lookColours() {
   if (!model.body || busy) return;
   skins = null; drawColour();
   try {
-    const answer = await withProgress("Looking for the skin colours", async () =>
+    const answer = await withProgress("Looking for the skin of every part", async () =>
       (await fetch("/colour", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" })).json());
     if (!answer.ok) throw new Error(answer.error);
     skins = answer.result.skins.slice().sort((a, b) => b.share - a.share);
     canUndoColour = !!answer.undo;
+    if (!skins.some(s => s.material === matchSkin)) {
+      const head = skins.find(s => s.part === "Head");
+      matchSkin = (head || skins[0] || {}).material || null;
+    }
     if (!target && skins.length) { target = skins[0].rgb; $("pick").value = hex(target); }
-    say("Pick the skin colour for the whole character, then press Apply.");
+    say(skins.length > 1 ? "Pick the part every other part copies, then press Make all skin the same." : "Only one skin was found. Tick In my own colour to change it.");
   } catch (e) { skins = []; say(e.message || String(e), true); }
   drawColour();
 }
 $("pick").oninput = () => {
   const v = $("pick").value;
   target = [1, 3, 5].map(i => parseInt(v.slice(i, i + 2), 16) / 255);
+  $("own-colour").checked = true;
   drawColour();
 };
+$("own-colour").onchange = drawColour;
 async function colourJob(label, body, doneText) {
   if (busy || !model.body) return;
   try {
@@ -2619,7 +2680,12 @@ async function colourJob(label, body, doneText) {
     say(doneText);
   } catch (e) { say(e.message || String(e), true); drawColour(); }
 }
-$("apply-colour").onclick = () => target && colourJob("Changing the skin colour", { target }, "Skin colour changed on the whole character. Pick another colour to try again, or undo." + (bones ? " The pose and clothes must be built again in their steps." : ""));
+$("apply-colour").onclick = () => {
+  const ref = (skins || []).find(s => s.material === matchSkin);
+  if (!ref) return;
+  colourJob("Making all skin the same", ownColour() ? { match: ref.material, target } : { match: ref.material },
+    `Every part now has the same skin${ownColour() ? " in your colour" : " as the " + ref.part.toLowerCase()}. Turn the view and check the neck and the wrists, or undo.` + (bones ? " The pose and clothes must be built again in their steps." : ""));
+};
 $("undo-colour").onclick = () => colourJob("Bringing the colours back", { undo: true }, "The colours are back as they were before the last change.");
 
 // ---------------------------------------------------------------- the skeleton tab (joints found by themselves, moved by hand)
@@ -2750,6 +2816,7 @@ function drawSkeletonTab() {
 }
 async function loadSkeleton() {
   const data = await (await fetch(`/files/skeleton.json?t=${Date.now()}`)).json();
+  $("bones-advanced").checked = !!data.advanced;
   setSkeleton(data);
   pickJoint(-1);
   drawSkeletonTab();
@@ -2766,7 +2833,34 @@ $("find-bones").onclick = async () => {
   } catch (e) { say(e.message || String(e), true); drawSkeletonTab(); }
 };
 
+$("bones-advanced").onchange = async () => {
+  const on = $("bones-advanced").checked;
+  if (busy || !bones) { $("bones-advanced").checked = !on; return; }
+  try {
+    const answer = await (await fetch("/skeleton", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ advanced: on }) })).json();
+    if (!answer.ok) throw new Error(answer.error);
+    poseOld = true;                 // the bendable model is built again with the new bones
+    say(on ? "Advanced skeleton on. The extra bones are added when the body is made ready to bend, in the Pose step." : "Advanced skeleton off: the lighter skeleton is used.");
+  } catch (e) { $("bones-advanced").checked = !on; say(e.message || String(e), true); }
+};
+
 // ---------------------------------------------------------------- the pose tab (the body bends: click a joint, turn it)
+// bones that follow by themselves (no dot): the root, and the twist bones, which take a share of the wrist's or ankle's turn
+const poseHidden = name => name === "root" || name.includes("_twist_");
+function twistFollow() {
+  for (const s of ["_l", "_r"]) for (const [limb, end] of [["lowerarm", "hand"], ["calf", "foot"]]) {
+    const find = n => posed.bones.find(b => b.name === n);
+    const e = find(end + s), near = find(limb + "_twist_01" + s), mid = find(limb + "_twist_02" + s);
+    if (!e || !near) continue;
+    // the part of the turn that goes round the limb (every joint shares the same directions, so it works in any of them)
+    const axis = e.bone.position.clone().normalize(), q = e.bone.quaternion;
+    const d = q.x * axis.x + q.y * axis.y + q.z * axis.z;
+    const turn = new THREE.Quaternion(axis.x * d, axis.y * d, axis.z * d, q.w);
+    if (turn.lengthSq() < 1e-12) turn.identity(); else turn.normalize();
+    near.bone.quaternion.identity().slerp(turn, 2 / 3);
+    if (mid) mid.bone.quaternion.identity().slerp(turn, 1 / 3);
+  }
+}
 let posed = null;                  // { scene, bones: [{ name, bone, parent, dot }] }; null: not built or not loaded
 let poseOld = false;               // the bendable model on the server is older than the skeleton: build it again
 let posePick = -1;
@@ -2789,12 +2883,13 @@ function clearPosed() {
 function drawPose() {
   // the dots and lines follow the bones
   if (!posed) return;
+  twistFollow();
   posed.scene.updateMatrixWorld(true);
   const at = [], p = new THREE.Vector3(), q = new THREE.Vector3();
   for (const b of posed.bones) {
     b.bone.getWorldPosition(p);
     b.dot.position.copy(p);
-    if (b.parent >= 0) { posed.bones[b.parent].bone.getWorldPosition(q); at.push(q.x, q.y, q.z, p.x, p.y, p.z); }
+    if (b.parent >= 0 && !poseHidden(b.name) && !poseHidden(posed.bones[b.parent].name)) { posed.bones[b.parent].bone.getWorldPosition(q); at.push(q.x, q.y, q.z, p.x, p.y, p.z); }
   }
   poseLines.geometry.setAttribute("position", new THREE.Float32BufferAttribute(at, 3));
 }
@@ -2849,6 +2944,7 @@ renderer.domElement.addEventListener("pointerup", e => {
   const box = renderer.domElement.getBoundingClientRect();
   let best = -1, bestFar = 14;
   posed.bones.forEach((b, i) => {
+    if (poseHidden(b.name)) return;
     const p = b.dot.position.clone().project(camera);
     if (p.z > 1) return;
     const far = Math.hypot((p.x + 1) / 2 * box.width + box.left - e.clientX, (1 - p.y) / 2 * box.height + box.top - e.clientY);
@@ -2900,7 +2996,7 @@ async function openPose() {
         const dot = new THREE.Mesh(dotShape, new THREE.MeshBasicMaterial({ color: dotColour(bone.name), depthTest: false, transparent: true }));
         dot.scale.setScalar(tall * (small ? 0.0032 : 0.007));
         dot.renderOrder = 11;
-        poseGroup.add(dot);
+        if (!poseHidden(bone.name)) poseGroup.add(dot);
         return { name: bone.name, bone, parent: found.indexOf(bone.parent), dot };
       });
       scene.add(file.scene);
@@ -2959,8 +3055,8 @@ function poseTurns(p) {
       }
     } else if (part === "foot" && own.leg) {
       q.copy(back).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), THREE.MathUtils.degToRad(own.foot || 0)));
-    } else if (p.lean && /^spine_0[123]$/.test(part)) q.setFromAxisAngle(new THREE.Vector3(1, 0, 0), THREE.MathUtils.degToRad(p.lean / 3));
-    else if (p.lean && (part === "neck_01" || part === "head")) q.setFromAxisAngle(new THREE.Vector3(1, 0, 0), THREE.MathUtils.degToRad(-p.lean / 4));
+    } else if (p.lean && /^spine_0[1-5]$/.test(part)) q.setFromAxisAngle(new THREE.Vector3(1, 0, 0), THREE.MathUtils.degToRad(p.lean / posed.bones.filter(b => /^spine_0[1-5]$/.test(b.name)).length));
+    else if (p.lean && /^(neck_0[12]|head)$/.test(part)) q.setFromAxisAngle(new THREE.Vector3(1, 0, 0), THREE.MathUtils.degToRad(-p.lean / (posed.bones.some(b => b.name === "neck_02") ? 6 : 4)));
     turns.set(b, q);
     world.set(b.bone, up.clone().multiply(q));
   }
@@ -3113,7 +3209,26 @@ async function showCloth(data) {
     armL = bonePlace("upperarm_l"), armR = bonePlace("upperarm_r"), foot = bonePlace("foot_l"), chest = bonePlace("spine_03");
   let size = 1;
   const at = new THREE.Vector3(0, 0, 0);
-  if (handL && handR && neck && hips && armL && armR && foot && chest) {
+  const sideHand = bonePlace("hand_" + clothSide), sideFoot = bonePlace("foot_" + clothSide), skull = bonePlace("head");
+  const top = info.body ? info.body.high[2] : 0, H = info.body ? info.body.high[2] - info.body.low[2] : 0;
+  const deepest = Math.max(wide, tall, hi[1] - lo[1]);
+  if (clothKind !== "clothes" && neck && skull && sideHand && sideFoot && H > 0) {
+    // the first place of hair, a hat, glasses, a shoe or a glove: on its own part of the body (Fit and Auto place finish it)
+    const headTall = top - neck.y;
+    if (clothKind === "hair" || clothKind === "hat") {
+      size = (clothKind === "hair" ? 0.66 : 0.75) * headTall / wide;
+      at.set(skull.x, top + 0.03 * headTall - size * tall / 2 + (clothKind === "hat" ? 0.12 * size * tall : 0), skull.z);
+    } else if (clothKind === "glasses") {
+      size = 0.56 * headTall / wide;
+      at.set(skull.x, skull.y + 0.33 * (top - skull.y), skull.z + 0.3 * (top - skull.y));
+    } else if (clothKind === "shoe") {
+      size = 0.16 * H / Math.max(hi[1] - lo[1], 1e-6);         // a foot is about a sixth of the body long
+      at.set(sideFoot.x, info.body.low[2] + size * tall / 2, sideFoot.z + 0.03 * H);
+    } else {
+      size = 0.13 * H / deepest;
+      at.copy(sideHand);
+    }
+  } else if (handL && handR && neck && hips && armL && armR && foot && chest) {
     if (wide > 1.25 * tall) {                 // sleeves: as wide as the arms, its top at the neck
       const elbow = bonePlace("lowerarm_l");      // arm length from the joints, so the body's pose does not matter
       const reach = elbow ? armL.distanceTo(elbow) + elbow.distanceTo(handL) : 0.5 * handL.distanceTo(handR);
@@ -3158,7 +3273,7 @@ function drawClothesTab() {
   $("drop-clothes").classList.toggle("hide", !ready || !posed);
   $("clothes-tools").classList.toggle("hide", !cloth || !posed);
   $("cl-worn").classList.toggle("hide", !clothPieces || !posed);
-  $("cl-where").classList.toggle("hide", !clothPieces);
+  drawKind();
   drawWorn();
   $("cover-box").classList.toggle("hide", !clothPieces || !posed || !!cloth);
   $("cv-go").disabled = busy || !paint.length;
@@ -3181,7 +3296,7 @@ $("cl-size").onclick = () => clothMode("scale");
 $("cl-auto").onclick = async () => {
   if (!cloth || busy) return;
   try {
-    const result = await clothJob("Placing the clothes", { mode: "place", matrix: clothMatrix() });
+    const result = await clothJob("Placing the clothes", { mode: "place", kind: clothKind, side: clothSide, matrix: clothMatrix() });
     const delta = new THREE.Matrix4().fromArray(result.delta), grown = delta.getMaxScaleOnAxis();
     if (grown < 0.5 || grown > 2) throw new Error("This piece is too far from its place to finish it for you. Put it roughly over the right part of the body with Move and Size, then press Auto place again.");
     const next = delta.multiply(cloth.root.matrix);
@@ -3205,6 +3320,53 @@ $("cl-pose").onclick = async () => {
   } catch (e) { say(e.message || String(e), true); }
   drawClothesTab();
 };
+// what the piece is: hair, hats, glasses, shoes and gloves are fitted each in their own way (see blender/fit.py)
+let clothKind = "clothes", clothSide = "l";
+const KIND_NOTES = {
+  clothes: "Shirts, trousers, jackets, dresses, socks: it is fitted round the body and bends with it.",
+  hair: "Put it on the head with Move, Turn and Size until it looks right, then press Fit: it stays exactly where you put it and moves with the head. Auto place only lifts it until no scalp comes through; it never changes the size. Long hair lying on the back follows the back.",
+  hat: "Put it on the head with Move, Turn and Size (Auto place lifts it until no head comes through), then press Fit: it stays where you put it, one hard piece that moves with the head. Hair under it is tucked in.",
+  glasses: "Put them on the face with Move, Turn and Size (look from the side too) and press Fit: they stay where you put them, one hard piece that moves with the head.",
+  shoe: "One shoe at a time. Pick its side and press Auto place: it goes onto that foot, as long as the foot. Then press Fit: it stays there and the toes bend with the foot. A shoe always goes over the socks and the legs.",
+  glove: "One glove at a time. Pick its side, put it over that hand with Move, Turn and Size, then press Fit: the fingers bend with the hand. A glove always goes over the sleeves."
+};
+function guessKind(name) {
+  // from the file name, when it says what it is ("left-boot.glb", "hair_long.fbx"); the user can always change it
+  const n = (name || "").toLowerCase();
+  const kind = /hair|wig|braid|ponytail/.test(n) ? "hair" : /hat|cap\b|helmet|beanie|crown/.test(n) ? "hat" : /glass|goggle|spectacle/.test(n) ? "glasses"
+    : /shoe|boot|sneaker|trainer|sandal|heel/.test(n) ? "shoe" : /glove|gauntlet|mitt/.test(n) ? "glove" : "clothes";
+  return { kind, side: /right|(^|[^a-z])r([^a-z]|$)/.test(n) ? "r" : "l" };
+}
+function drawKind() {
+  for (const b of $("cl-kind").children) { const on = b.dataset.kind === clothKind; b.classList.toggle("on", on); b.setAttribute("aria-checked", on); }
+  for (const b of $("cl-side").children) { const on = b.dataset.side === clothSide; b.classList.toggle("on", on); b.setAttribute("aria-checked", on); }
+  const paired = clothKind === "shoe" || clothKind === "glove";
+  $("cl-side").classList.toggle("hide", !paired);
+  $("cl-kind-note").textContent = KIND_NOTES[clothKind] + (paired ? " Left is the character's own left: the blue side in the Skeleton step." : "");
+  $("cl-shoe-box").classList.toggle("hide", clothKind !== "shoe" || !clothPieces);
+  for (const b of $("cl-shoe").children) { const on = b.dataset.where === clothWhere; b.classList.toggle("on", on); b.setAttribute("aria-checked", on); }
+  // what each kind can use: only clothes are bent into, only clothes and gloves can be tight, the rest always go on top
+  $("cl-pose").classList.toggle("hide", clothKind !== "clothes");
+  $("cl-how").classList.toggle("hide", clothKind !== "clothes" && clothKind !== "glove");
+  $("cl-how-note").classList.toggle("hide", clothKind !== "clothes" && clothKind !== "glove");
+  $("cl-where").classList.toggle("hide", !clothPieces || clothKind !== "clothes");
+  $("cl-fit").textContent = { clothes: "Fit the clothes on the body", hair: "Fit the hair on the head", hat: "Fit the hat on the head", glasses: "Fit the glasses on the face",
+    shoe: `Fit the shoe on the ${clothSide === "l" ? "left" : "right"} foot`, glove: `Fit the glove on the ${clothSide === "l" ? "left" : "right"} hand` }[clothKind];
+}
+for (const b of $("cl-kind").children) b.onclick = async () => {
+  if (busy || clothKind === b.dataset.kind) return;
+  clothKind = b.dataset.kind;
+  clothHow = clothKind === "glove" ? "tight" : "normal"; drawHow();
+  if (clothKind !== "clothes") clothWhere = "over";
+  drawWhere(); drawKind();
+  if (cloth) { await showCloth(cloth.data); drawClothesTab(); }                // a first place for what it is now
+};
+for (const b of $("cl-side").children) b.onclick = async () => {
+  if (busy || clothSide === b.dataset.side) return;
+  clothSide = b.dataset.side; drawKind();
+  if (cloth) { await showCloth(cloth.data); drawClothesTab(); }
+};
+for (const b of $("cl-shoe").children) b.onclick = () => { clothWhere = b.dataset.where; drawWhere(); drawKind(); };
 let clothHow = "normal";
 function drawHow() {
   for (const b of $("cl-how").children) { const on = b.dataset.how === clothHow; b.classList.toggle("on", on); b.setAttribute("aria-checked", on); }
@@ -3219,7 +3381,8 @@ drawWhere();
 $("cl-fit").onclick = async () => {
   if (!cloth || busy) return;
   try {
-    const result = await clothJob("Fitting the clothes", { mode: "fit", tight: clothHow === "tight", under: clothPieces > 0 && clothWhere === "under", matrix: clothMatrix() });
+    const result = await clothJob("Fitting the clothes", { mode: "fit", kind: clothKind, side: clothSide, tight: clothHow === "tight",
+      under: clothPieces > 0 && clothWhere === "under" && (clothKind === "clothes" || clothKind === "shoe"), matrix: clothMatrix() });
     clearCloth();
     clothPieces = result.pieces; wornList = result.list || []; undoLeft.clothes = 0; drawUndo();
     clothWhere = "over"; drawWhere();
@@ -3258,6 +3421,8 @@ function drawDownload() {
   $("cut-note").classList.toggle("hide", !ready || !clothPieces || !$("cut-hidden").checked);
   $("get-fbx").classList.toggle("hide", !ready);
   $("get-body").classList.toggle("hide", ready || !model.body);
+  $("apart-box").classList.toggle("hide", !ready || !clothPieces);
+  for (const b of document.querySelectorAll("button.apart")) b.disabled = busy;
   $("get-body-fbx").classList.toggle("hide", ready || !model.body);
   $("download-note").textContent = ready ? (clothPieces ? `Wearing ${clothPieces} piece${clothPieces > 1 ? "s" : ""} of clothing.` : "No clothes on it yet.")
     : !model.body ? "Load the body first, in the Body step."
@@ -3301,6 +3466,22 @@ $("get-glb").addEventListener("click", e => blinkGlb(e, "character"));
 $("get-body").addEventListener("click", e => blinkGlb(e, "body"));
 $("download-body").addEventListener("click", e => blinkGlb(e, "body"));
 $("get-fbx").onclick = () => fbxDownload("character");
+for (const b of document.querySelectorAll("button.apart")) b.onclick = async () => {
+  // only the body or only the clothes, each with the whole skeleton
+  if (busy) return;
+  const { what, format } = b.dataset, words = what === "rigbody" ? "body" : "clothes";
+  try {
+    const answer = await withProgress(`Writing the ${words} (${format.toUpperCase()})`, async () =>
+      (await fetch("/export", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ what, format }) })).json());
+    if (!answer.ok) throw new Error(answer.error);
+    const link = document.createElement("a");
+    link.href = `/files/export/${what}.${format}`;
+    link.download = `character_${words}.${format}`;
+    document.body.appendChild(link); link.click(); link.remove();
+    say(`The ${words} file is downloading. It has the whole skeleton, the same as the other file.`);
+  } catch (e) { say(e.message || String(e), true); }
+  drawDownload();
+};
 for (const b of document.querySelectorAll("button.fbx")) b.onclick = () => fbxDownload(b.dataset.what);
 $("start-over").onclick = async () => {
   if (busy || !confirm("Empty the whole project and begin again? The body, the parts, the skeleton and the clothes are all removed.")) return;

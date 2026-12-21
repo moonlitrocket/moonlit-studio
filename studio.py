@@ -773,10 +773,16 @@ class Handler(BaseHTTPRequestHandler):
             self.send_file(worn if clothed() else os.path.join(job_dir(), "skeleton", "posed.glb"), "model/gltf-binary", "character.glb")
         elif url.path in ("/files/export/body.fbx", "/files/export/joined.fbx"):
             self.send_file(os.path.join(job_dir(), "export", url.path.rsplit("/", 1)[1]), "application/octet-stream", "character.fbx")
+        elif url.path in ("/files/export/rigbody.fbx", "/files/export/clothes.fbx", "/files/export/rigbody.glb", "/files/export/clothes.glb"):
+            file = url.path.rsplit("/", 1)[1]
+            self.send_file(os.path.join(job_dir(), "export", file), "application/octet-stream" if file.endswith(".fbx") else "model/gltf-binary",
+                           "character_" + ("body" if file.startswith("rigbody") else "clothes") + file[-4:])
         elif url.path in ("/files/export/body.glb", "/files/export/character.glb"):
             self.send_file(os.path.join(job_dir(), "export", url.path.rsplit("/", 1)[1]), "model/gltf-binary", "character.glb")
-        elif url.path == "/guide/blink":
-            self.send_file(os.path.join(HERE, "guide", "blink.html"), "text/html; charset=utf-8")
+        elif url.path in ("/guide/blink", "/guide/face", "/guide/skeleton"):
+            self.send_file(os.path.join(HERE, "guide", url.path[7:] + ".html"), "text/html; charset=utf-8")
+        elif url.path in ("/guide/help_blink.jpg", "/guide/help_face.jpg", "/guide/help_skeleton.jpg"):
+            self.send_file(os.path.join(HERE, "guide", url.path[7:]), "image/jpeg")
         elif url.path == "/files/blink.glb":
             view = query.get("view", [""])[0]
             self.send_file(view_copy(os.path.join(job_dir(), "blink_preview.glb"), view, True), "model/gltf-binary")
@@ -838,11 +844,12 @@ class Handler(BaseHTTPRequestHandler):
 
         elif url.path == "/export":
             # {"what": "character"} writes the finished character as an FBX (the GLB is always there);
-            # "body" = the body as it is now, "joined" = the join that waits to be kept (both without a skeleton)
+            # "body" = the body as it is now, "joined" = the join that waits to be kept (both without a skeleton);
+            # "rigbody" / "clothes" = only the body or only the clothes, each with the whole skeleton (nothing cut away)
             params = json.loads(self.rfile.read(length).decode("utf-8") or "{}")
             what = params.get("what", "character")
             glb_out = params.get("format") == "glb"         # only asked for when the character has a blink or expressions
-            eyes = [] if what == "joined" else blink_args() + face_args()
+            eyes = [] if what in ("joined", "clothes") else blink_args() + face_args()
             if params.get("cut") is True and what == "character" and clothed():
                 eyes = eyes + ["cut"]                       # without what lies hidden under the clothes
             os.makedirs(os.path.join(job_dir(), "export"), exist_ok=True)
@@ -862,10 +869,17 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json({"ok": False, "error": "Open the Pose step once first, so the character has its skeleton."})
                 return
             base = os.path.join(folder, "clothed.blend" if clothed() else "posed.blend")
+            if what in ("rigbody", "clothes"):
+                if not clothed():
+                    self.send_json({"ok": False, "error": "Fit a piece of clothing first."})
+                    return
+                target = os.path.join(job_dir(), "export", what + (".glb" if glb_out else ".fbx"))
+                eyes = eyes + ["only=" + ("body" if what == "rigbody" else "clothes")]
+            else:
+                target = os.path.join(job_dir(), "export", "character.glb") if glb_out else os.path.join(folder, "character.fbx")
             with lock:
                 progress["text"] = "Starting"
-                ok, result = run_blender("export.py", [os.path.join(job_dir(), "export", "character.glb") if glb_out
-                                                       else os.path.join(folder, "character.fbx")] + eyes, blend=base)
+                ok, result = run_blender("export.py", [target] + eyes, blend=base)
             self.send_json({"ok": True, "result": result} if ok else {"ok": False, "error": result})
 
         elif url.path == "/upload" and slot in SLOTS + ("clothes",):
@@ -1257,10 +1271,21 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json({"ok": True, "info": result, "part": part, "kept": kept} if ok else {"ok": False, "error": result})
 
         elif url.path == "/skeleton":
-            # {} finds the skeleton by itself; {"save": [{"name", "head"}, ...]} keeps joints the user moved
+            # {} finds the skeleton by itself; {"save": [{"name", "head"}, ...]} keeps joints the user moved;
+            # {"advanced": true | false} adds or takes away the extra bones (built with the bendable model)
             params = json.loads(self.rfile.read(length).decode("utf-8") or "{}")
             folder = os.path.join(job_dir(), "skeleton")
             file = os.path.join(folder, "skeleton.json")
+            if "advanced" in params and "save" not in params:
+                data = read_json(file, None)
+                if data is None:
+                    self.send_json({"ok": False, "error": "Find the skeleton first."})
+                    return
+                data["advanced"] = bool(params["advanced"])
+                with lock, open(file, "w", encoding="utf-8") as f:
+                    json.dump(data, f)              # (newer than the bendable model: it is built again with the right bones)
+                self.send_json({"ok": True, "advanced": data["advanced"]})
+                return
             if "save" in params:
                 data = read_json(file, None)
                 if data is None:
@@ -1305,7 +1330,8 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json({"ok": True, "result": result} if ok else {"ok": False, "error": result})
 
         elif url.path == "/fit":
-            # {"mode": "place" | "fit", "matrix": [...], "tight": bool, "under": bool} places or fits the clothes piece; {"top": name} puts a worn piece on top; {"remove": name} takes it off; {"off": true} takes all off
+            # {"mode": "place" | "fit", "matrix": [...], "tight": bool, "under": bool, "kind": "clothes" | "hair" | "hat" | "glasses" | "shoe" | "glove",
+            #  "side": "l" | "r"} places or fits the clothes piece; {"top": name} puts a worn piece on top; {"remove": name} takes it off; {"off": true} takes all off
             params = json.loads(self.rfile.read(length).decode("utf-8") or "{}")
             folder = os.path.join(job_dir(), "skeleton")
             piece = os.path.join(job_dir(), "clothes", "model.glb")
@@ -1386,9 +1412,14 @@ class Handler(BaseHTTPRequestHandler):
                 if pose_state() != "ready" or not os.path.isfile(os.path.join(folder, "posed.blend")):
                     ok, result = build_pose()
                 if ok:
+                    kind = params.get("kind") if params.get("kind") in ("hair", "hat", "glasses", "shoe", "glove") else "clothes"
+                    side = "r" if params.get("side") == "r" else "l"
+                    title = str(slot_state("clothes").get("name", ""))[:60]
+                    if kind != "clothes":
+                        title += " (%s)" % ({"l": "left ", "r": "right "}[side] + kind if kind in ("shoe", "glove") else kind)
                     with open(os.path.join(folder, "fit_params.json"), "w", encoding="utf-8") as f:
                         json.dump({"mode": mode, "matrix": [float(v) for v in params["matrix"]], "tight": params.get("tight") is True, "under": params.get("under") is True,
-                                   "title": str(slot_state("clothes").get("name", ""))[:60]}, f)
+                                   "kind": kind, "side": side, "title": title}, f)
                     base = os.path.join(folder, "clothed.blend" if clothed() else "posed.blend")
                     ok, result = run_blender("fit.py", [os.path.join(folder, "posed.npz"), os.path.join(folder, "pose.json"), piece,
                                                         os.path.join(folder, "fit_params.json"), os.path.join(folder, "clothed_new.glb"),
@@ -1401,7 +1432,8 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json({"ok": True, "result": result} if ok else {"ok": False, "error": result})
 
         elif url.path == "/colour":
-            # one skin colour for the whole character: {} looks, {"target": [r, g, b]} changes, {"undo": true} goes back
+            # one skin for the whole character: {} looks, {"match": part} makes every skin like that part's,
+            # {"target": [r, g, b]} (with or without match) gives it that colour, {"undo": true} goes back
             params = json.loads(self.rfile.read(length).decode("utf-8") or "{}")
             body = os.path.join(job_dir(), "body", "model.glb")
             backup = os.path.join(job_dir(), "body", "model_before_colour.glb")
@@ -1417,13 +1449,18 @@ class Handler(BaseHTTPRequestHandler):
                 return
             work = os.path.join(job_dir(), "body", "colour.json")
             fresh = os.path.join(job_dir(), "body", "model_new.glb")
-            target = params.get("target")
+            target, match = params.get("target"), params.get("match")
+            job = {}
+            if target:
+                job["target"] = [float(v) for v in target[:3]]
+            if isinstance(match, str) and match:
+                job["match"] = match[:80]
             with open(work, "w", encoding="utf-8") as f:
-                json.dump({"target": [float(v) for v in target[:3]]} if target else {}, f)
+                json.dump(job, f)
             with lock:
                 progress["text"] = "Starting"
-                ok, result = run_blender("colour.py", [body, work] + ([fresh] if target else []))
-                if ok and target:
+                ok, result = run_blender("colour.py", [body, work] + ([fresh] if job else []))
+                if ok and job:
                     # the model as it was stays beside it, for Undo
                     shutil.copyfile(body, backup)
                     os.replace(fresh, body)

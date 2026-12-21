@@ -195,6 +195,93 @@ def lift(upper, lowers, body):
     return int((move > 1e-5 * height).sum()), float(move.max() / height)
 
 
+def solid(o):
+    """A hat, glasses or a shoe keeps its shape: what lies under it is tucked in, it is never lifted itself"""
+    return o.get("kind") in ("hat", "glasses", "shoe")
+
+
+def tuck(lower, hard, body):
+    """Puts the part of a lower piece that lies where a solid piece is (a trouser leg in a boot, hair under a hat) in under
+    it. Out from the skin, the solid piece's inside wall is measured on a grid: that is how far from the skin the lower piece
+    may lie there. Away from the solid piece that room grows as fast as the distance to it, so past its edge the lower piece
+    comes out again softly (a trouser leg goes into the boot in a curve, not a step). Gives back how many points moved,
+    and how far at most (in body heights)"""
+    S, _ = _world(body)
+    height = float(S[:, 2].max() - S[:, 2].min())
+    GAP, REACH, cell = 0.0022 * height, 0.08 * height, 0.006 * height
+    U, Mu = _world(lower)
+    Q, _ = _world(hard)
+    low, high = Q.min(0) - REACH, Q.max(0) + REACH
+    near = np.nonzero(((U > low) & (U < high)).all(1))[0]
+    if not len(near):
+        return 0, 0.0
+    skin = BVHTree.FromPolygons(S.tolist(), _tris(body).tolist())
+    shell = _tree(Q, _tris(hard))
+    size = tuple(np.ceil((high - low) / cell).astype(int) + 1)
+
+    def cell_of(P):
+        at = np.clip(np.floor((P - low) / cell).astype(np.int64), 0, np.array(size) - 1)
+        return np.ravel_multi_index(tuple(at.T), size)
+
+    def out_of_skin(points):
+        """the nearest skin of every point, the way out there, and how far out the point is"""
+        base, way, far = np.empty((len(points), 3)), np.zeros((len(points), 3)), np.zeros(len(points))
+        for k, p in enumerate(points.tolist()):
+            s, _, _, d = skin.find_nearest(Vector(p))
+            base[k] = s
+            if d > 1e-9:
+                way[k], far[k] = (np.array(p) - np.array(s)) / d, d
+        return base, way, far
+
+    # the room under the solid piece, measured from a sample of the lower piece's points
+    rng = np.random.default_rng(4)
+    pick = near[rng.permutation(len(near))[:60000]]
+    base, way, far = out_of_skin(U[pick])
+    room = np.full(int(np.prod(size)), np.inf)
+    for s, w, f, p in zip(base.tolist(), way.tolist(), far.tolist(), U[pick].tolist()):
+        if f <= 0:
+            continue
+        hit = shell.ray_cast(Vector(s) + Vector(w) * (1e-5 * height), Vector(w), REACH)
+        if hit[0] is not None:
+            at = cell_of(np.array([p]))[0]
+            room[at] = min(room[at], max((hit[0] - Vector(s)).length - 2 * GAP, 0.3 * GAP))
+    if not np.isfinite(room).any():
+        return 0, 0.0
+    # away from the solid piece the room grows by the distance (one cell further: one cell more room)
+    grid = room.reshape(size)
+    for _ in range(int(REACH / cell)):
+        for axis in range(3):
+            for k in (-1, 1):
+                moved = np.roll(grid, k, axis)
+                edge = [slice(None)] * 3
+                edge[axis] = 0 if k == 1 else -1
+                moved[tuple(edge)] = np.inf                            # (nothing comes round from the other side)
+                grid = np.minimum(grid, moved + cell)
+    room = grid.ravel()
+    go = near[room[cell_of(U[near])] < REACH]
+    if not len(go):
+        return 0, 0.0
+    base, way, far = out_of_skin(U[go])
+    # read smoothly between the cells
+    p = (U[go] - low) / cell - 0.5
+    i0 = np.floor(p).astype(np.int64)
+    f = p - i0
+    may = np.zeros(len(go))
+    for dx in (0, 1):
+        for dy in (0, 1):
+            for dz in (0, 1):
+                at = np.clip(i0 + [dx, dy, dz], 0, np.array(size) - 1)
+                may += np.abs(1 - dx - f[:, 0]) * np.abs(1 - dy - f[:, 1]) * np.abs(1 - dz - f[:, 2]) * np.minimum(room[np.ravel_multi_index(tuple(at.T), size)], REACH)
+    inside = (far > may) & (far > 0)
+    move = np.zeros_like(U)
+    move[go[inside]] = way[inside] * (may[inside] - far[inside])[:, None]
+    R = np.linalg.inv(Mu[:3, :3])
+    L.set_coords(lower, L.coords(lower) + move @ R.T)
+    size_moved = np.linalg.norm(move, axis=1)
+    print("INFO tucked %d points of %s under %s, by up to %.4f" % (int(inside.sum()), lower.name, hard.name, size_moved.max() / height), flush=True)
+    return int(inside.sum()), float(size_moved.max() / height)
+
+
 def home(o, V=None):
     """The shape a piece has by itself, before it was lifted over others. With V: keeps that as its shape"""
     a = o.data.attributes.get("home")
@@ -219,11 +306,16 @@ def arrange(body, order, fresh=False):
     for i, o in enumerate(reversed(order)):
         o["layer"] = i + 1
         over = " ".join(q.name for q in below)
-        if fresh or o.get("over") != over:
+        hard = [q for q in order[:len(order) - 1 - i] if solid(q)]     # the hats, glasses and shoes over this one
+        tucked = " ".join(q.name for q in hard)
+        if fresh or o.get("over") != over or o.get("tucked", "") != tucked:
             L.set_coords(o, home(o))
-            a, b = lift(o, below, body)
+            a, b = (0, 0.0) if solid(o) else lift(o, below, body)
+            for q in hard:
+                c, d = tuck(o, q, body)
+                a, b = a + c, max(b, d)
             moved, most, fresh = moved + a, max(most, b), True          # (what lies over this one has to follow)
-            o["over"] = over
+            o["over"], o["tucked"] = over, tucked
         below.append(o)
     return moved, most
 
@@ -232,7 +324,9 @@ def wear(o, title, under, body):
     """A new piece: over everything that is worn already, or under it"""
     o["title"] = title
     others = [q for q in pieces() if q is not o]
-    return arrange(body, others + [o] if under else [o] + others)
+    order = others + [o] if under else [o] + others
+    stay = [q for q in order if q.get("stay_top") and q is not o]       # gloves and shoes worn over everything stay on top
+    return arrange(body, stay + [q for q in order if q not in stay])
 
 
 def cut_hidden(body):
